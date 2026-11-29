@@ -5,7 +5,7 @@ import openpyxl
 import rattlesnake.examples.defaults as defaults
 from rattlesnake.utilities import GlobalCommands
 from rattlesnake.load_utilities import load_profile_from_workbook
-from rattlesnake.environment.abstract_control_law import ControlParameters
+from rattlesnake.control_laws.abstract_control_law import ControlParameters
 from rattlesnake.environment.random_vibration_sys_id_environment import (
     RandomVibrationCommands,
     RandomVibrationMetadata,
@@ -31,7 +31,7 @@ def worksheet_random_metadata(hardware_metadata):
         worksheet, ENVIRONMENT_NAME, channel_list_bools, hardware_metadata
     )
     control_script = (
-        "rattlesnake.environment.random_vibration_sys_id_control_law"
+        "rattlesnake.control_laws.random_vibration_sys_id_control_law"
     )
     control_object = "buzz_control"
     control_type = RandomControlLawType.FUNCTION
@@ -62,7 +62,7 @@ def netcdf_random_metadata(hardware_metadata):
         netcdf_group, ENVIRONMENT_NAME, channel_list_bools, hardware_metadata
     )
     metadata.control_script_data.control_script = (
-        "rattlesnake.environment.random_vibration_sys_id_control_law"
+        "rattlesnake.control_laws.random_vibration_sys_id_control_law"
     )
 
     return metadata
@@ -87,7 +87,7 @@ def manual_random_metadata(hardware_metadata, **overrides):
     percent_lines_out = 10.0
     allow_automatic_aborts = False
     control_script_data = ControlParameters(
-        control_script = "rattlesnake.environment.random_vibration_sys_id_control_law",
+        control_script = "rattlesnake.control_laws.random_vibration_sys_id_control_law",
         control_object = "buzz_control",
         control_type = RandomControlLawType.FUNCTION,
         control_parameters = {}

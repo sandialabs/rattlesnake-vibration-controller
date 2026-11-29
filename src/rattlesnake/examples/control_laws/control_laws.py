@@ -4,7 +4,7 @@ import inspect
 import traceback
 
 from qtpy import QtWidgets, QtCore
-from rattlesnake.environment.abstract_interactive_control_law import (
+from rattlesnake.control_laws.abstract_interactive_control_law import (
     AbstractControlLawUI,
     AbstractControlLawComputation,
 )

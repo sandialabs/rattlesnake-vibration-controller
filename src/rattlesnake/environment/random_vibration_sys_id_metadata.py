@@ -29,10 +29,10 @@ import numpy as np
 import openpyxl
 import scipy.signal as sig
 
-from rattlesnake.environment.abstract_control_law import (
+from rattlesnake.control_laws.abstract_control_law import (
     ControlParameters
 )
-from rattlesnake.environment.abstract_interactive_control_law import (
+from rattlesnake.control_laws.abstract_interactive_control_law import (
     AbstractControlLawComputation,
 )
 from rattlesnake.environment.abstract_sysid_environment import SysIdEnvironmentMetadata

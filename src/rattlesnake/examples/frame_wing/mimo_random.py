@@ -11,7 +11,7 @@ from rattlesnake.environment.random_vibration_sys_id_environment import (
 from rattlesnake.environment.random_vibration_sys_id_metadata import (
     RandomControlLawType
 )
-from rattlesnake.environment.abstract_control_law import ControlParameters
+from rattlesnake.control_laws.abstract_control_law import ControlParameters
 from rattlesnake.environment.random_vibration_sys_id_utilities import load_specification
 from rattlesnake.process.abstract_sysid_data_analysis import SysIdMetadata
 from rattlesnake.process.streaming import StreamType, StreamMetadata
@@ -90,7 +90,7 @@ def build_mimo_random_controller(threaded=False):
         percent_lines_out=10.0,
         allow_automatic_aborts=False,
         control_script_data=ControlParameters(
-            control_script="rattlesnake.environment.random_vibration_sys_id_control_law",
+            control_script="rattlesnake.control_laws.random_vibration_sys_id_control_law",
             control_object="buzz_control",
             control_type=RandomControlLawType.FUNCTION,
             control_parameters={}

@@ -40,7 +40,7 @@ from rattlesnake.environment.abstract_environment import (
     EnvironmentCommands,
     EnvironmentInstructions,
 )
-from rattlesnake.environment.abstract_interactive_control_law import ControlLawCommands
+from rattlesnake.control_laws.abstract_interactive_control_law import ControlLawCommands
 from rattlesnake.environment.abstract_sysid_environment import (
     SysIdEnvironment,
 )
@@ -93,7 +93,7 @@ from rattlesnake.utilities import (
 )
 
 CONTROL_TYPE = EnvironmentType.RANDOM
-DEFAULT_CONTROL_SCRIPT = "rattlesnake.environment.random_vibration_sys_id_control_law"
+DEFAULT_CONTROL_SCRIPT = "rattlesnake.control_laws.random_vibration_sys_id_control_law"
 DEFAULT_CONTROL_FUNCTION = "pseudoinverse_control"
 
 

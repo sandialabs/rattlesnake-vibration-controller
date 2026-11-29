@@ -14,7 +14,7 @@ from qtpy.QtGui import QColor
 from typing import Literal, get_args, get_origin
 
 from rattlesnake.engine import RattlesnakeController
-from rattlesnake.environment.abstract_interactive_control_law import (
+from rattlesnake.control_laws.abstract_interactive_control_law import (
     AbstractControlLawComputation,
     ControlLawUICommands,
 )
@@ -27,7 +27,7 @@ from rattlesnake.environment.random_vibration_sys_id_environment import (
     RandomVibrationUICommands,
     RandomVibrationInstructions,
 )
-from rattlesnake.environment.abstract_control_law import ControlParameters
+from rattlesnake.control_laws.abstract_control_law import ControlParameters
 from rattlesnake.environment.random_vibration_sys_id_metadata import (
     RandomControlLawType,
 )

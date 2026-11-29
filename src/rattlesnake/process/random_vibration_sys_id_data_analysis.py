@@ -35,7 +35,7 @@ from rattlesnake.process.abstract_sysid_data_analysis import (
     SysIdMetadata,
 )
 from rattlesnake.environment.random_vibration_sys_id_metadata import RandomControlLawType
-from rattlesnake.environment.abstract_interactive_control_law import ControlLawCommands
+from rattlesnake.control_laws.abstract_interactive_control_law import ControlLawCommands
 from rattlesnake.utilities import (
     GlobalCommands,
     VerboseMessageQueue,

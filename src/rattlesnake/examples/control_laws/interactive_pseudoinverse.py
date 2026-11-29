@@ -11,7 +11,7 @@ Created on Mon Dec 16 07:18:19 2024
 
 import os
 
-from rattlesnake.environment.abstract_interactive_control_law import (
+from rattlesnake.control_laws.abstract_interactive_control_law import (
     AbstractControlLawUI,
     AbstractControlLawComputation,
 )

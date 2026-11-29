@@ -74,7 +74,7 @@ from rattlesnake.environment.sds_sys_id_metadata import (
 )
 from rattlesnake.environment.sds_sys_id_environment import SDSCommands
 from rattlesnake.environment.sds_sys_id_utilities import SDSInstructions
-from rattlesnake.environment.abstract_control_law import ControlParameters
+from rattlesnake.control_laws.abstract_control_law import ControlParameters
 
 # endregion
 

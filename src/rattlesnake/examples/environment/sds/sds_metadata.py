@@ -19,7 +19,7 @@ from rattlesnake.environment.sds_sys_id_metadata import (
     SDSControlLawType,
     SpecParameters,
 )
-from rattlesnake.environment.abstract_control_law import ControlParameters
+from rattlesnake.control_laws.abstract_control_law import ControlParameters
 from rattlesnake.environment.sds_sys_id_environment import SDSEnvironment
 from rattlesnake.environment.sds_sys_id_utilities import (
     SDSInstructions,
@@ -63,7 +63,7 @@ def manual_sds_metadata(hardware_metadata, **overrides):
         error_tolerance=5,
     )
     control_script_data = ControlParameters(
-        control_script=DIRECTORY + r"\environment\sds_sys_id_control_law.py",
+        control_script=DIRECTORY + r"\control_laws\sds_sys_id_control_law.py",
         control_object="default_control_law",
         control_type=SDSControlLawType.FUNCTION,
         control_parameters={"rcond": 1e-10, "accuracy_weight": 100, "input_weight": 1},
@@ -117,7 +117,7 @@ def netcdf_sds_metadata(hardware_metadata):
         netcdf_group, ENVIRONMENT_NAME, channel_list_bools, hardware_metadata
     )
     metadata.control_python_script = (
-        DIRECTORY + "/environment/sds_sys_id_control_law.py"
+        DIRECTORY + "/control_laws/sds_sys_id_control_law.py"
     )
 
     return metadata
@@ -135,7 +135,7 @@ def worksheet_sds_metadata(hardware_metadata):
         worksheet, ENVIRONMENT_NAME, channel_list_bools, hardware_metadata
     )
     metadata.control_script_data.control_script = (
-        DIRECTORY + "/environment/sds_sys_id_control_law.py"
+        DIRECTORY + "/control_laws/sds_sys_id_control_law.py"
     )
 
     return metadata

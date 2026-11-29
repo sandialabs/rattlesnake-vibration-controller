@@ -30,7 +30,7 @@ import openpyxl
 from rattlesnake.environment.abstract_sysid_environment import SysIdEnvironmentMetadata
 from rattlesnake.environment.sds_sys_id_utilities import octspace, DecayedSineTable
 from rattlesnake.environment.environment_utilities import EnvironmentType
-from rattlesnake.environment.abstract_control_law import ControlParameters
+from rattlesnake.control_laws.abstract_control_law import ControlParameters
 from rattlesnake.hardware.abstract_hardware import HardwareMetadata
 from rattlesnake.process.abstract_sysid_data_analysis import SysIdMetadata
 

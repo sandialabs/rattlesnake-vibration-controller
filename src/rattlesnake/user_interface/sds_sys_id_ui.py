@@ -2,7 +2,7 @@ from qtpy import QtCore, QtWidgets, uic
 from qtpy.QtCore import Qt, QTime
 from rattlesnake.user_interface.abstract_sys_id_user_interface import SysIdEnvironmentUI
 from rattlesnake.environment.environment_utilities import EnvironmentType
-from rattlesnake.environment.abstract_control_law import ControlParameters
+from rattlesnake.control_laws.abstract_control_law import ControlParameters
 from rattlesnake.environment.sds_sys_id_metadata import (
     SDSMetadata,
     ToneStrategy,
@@ -999,11 +999,11 @@ class SDSUI(SysIdEnvironmentUI):
 
         """
         # print(f"Select Python Spec: {filename=}, {default=}, {clicked=}")
-        if default or filename == "rattlesnake.environment.sds_sys_id_control_law":
+        if default or filename == "rattlesnake.control_laws.sds_sys_id_control_law":
             self.python_control_module = importlib.import_module(
-                "rattlesnake.environment.sds_sys_id_control_law"
+                "rattlesnake.control_laws.sds_sys_id_control_law"
             )
-            filename = "rattlesnake.environment.sds_sys_id_control_law"
+            filename = "rattlesnake.control_laws.sds_sys_id_control_law"
         else:
             if filename is None or not os.path.isfile(filename):
                 filename, _ = QtWidgets.QFileDialog.getOpenFileName(

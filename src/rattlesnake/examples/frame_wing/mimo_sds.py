@@ -6,7 +6,7 @@ from rattlesnake.main import launch_rattlesnake_ui
 from rattlesnake.user_interface.user_interface import build_rattlesnake_app
 from rattlesnake.hardware.state_space_virtual_hardware import StateSpaceMetadata
 from rattlesnake.hardware.abstract_hardware import HardwareMetadata
-from rattlesnake.environment.abstract_control_law import ControlParameters
+from rattlesnake.control_laws.abstract_control_law import ControlParameters
 from rattlesnake.environment.sds_sys_id_metadata import (
     SDSMetadata,
     ToneParameters,
@@ -123,7 +123,7 @@ def build_mimo_sds_controller(threaded=False):
     )
 
     control_parameters = ControlParameters(
-        control_script="rattlesnake.environment.sds_sys_id_control_law",
+        control_script="rattlesnake.control_laws.sds_sys_id_control_law",
         control_object="default_control_law",
         control_type=SDSControlLawType.FUNCTION,
         control_parameters={},
