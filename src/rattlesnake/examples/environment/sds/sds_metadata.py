@@ -16,9 +16,9 @@ from rattlesnake.environment.sds_sys_id_metadata import (
     SRSType,
     SRSDisplacementType,
     SDSParameters,
-    SDSControlLawType,
     SpecParameters,
 )
+from rattlesnake.control_laws.control_law_utilities import ControlLawType
 from rattlesnake.control_laws.abstract_control_law import ControlParameters
 from rattlesnake.environment.sds_sys_id_environment import SDSEnvironment
 from rattlesnake.environment.sds_sys_id_utilities import (
@@ -65,7 +65,7 @@ def manual_sds_metadata(hardware_metadata, **overrides):
     control_script_data = ControlParameters(
         control_script=DIRECTORY + r"\control_laws\sds_sys_id_control_law.py",
         control_object="default_control_law",
-        control_type=SDSControlLawType.FUNCTION,
+        control_type=ControlLawType.FUNCTION,
         control_parameters={"rcond": 1e-10, "accuracy_weight": 100, "input_weight": 1},
     )
     control_channel_indices = [0, 1, 2]

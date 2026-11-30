@@ -21,5 +21,24 @@ We need to expand the capabilities of the control laws to be extended to do:
     - Control law class will have some attribute to tell Master control law wrapper
       which environments it is valid for
 
-## Steps
+## Plans
+- Implement a popout dialog box for selecting control laws in the RandomUI
+  - Create a ControlLawUtilities file
+    - Standardize ControlLawTypes
+      - Remove Generator support
+    - Move load module into utilities
+    - Move control law parameters into utilities
+  - Create UI dialog popout for importing control laws (This will be the master control law UI)
+    - Make sure this works with python modules from other packages
+    - Have ui autodetect ,*, parameters as neccessary inputs and give user UI to input
+      them
+        - Have defaults built in
+        - Add in control law set widget type in the new control law dialog
+    - This should start purely for Random Environment then be ported over to the other ones
+  - Build out abstract control law infrastructure
+    - 
+
+
+
+
 - Control laws wi

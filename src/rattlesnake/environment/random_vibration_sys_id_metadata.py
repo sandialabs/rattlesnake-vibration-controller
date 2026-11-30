@@ -21,7 +21,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
 import inspect
-from enum import Enum
 from typing import List
 
 import netCDF4 as nc4
@@ -29,6 +28,7 @@ import numpy as np
 import openpyxl
 import scipy.signal as sig
 
+from rattlesnake.control_laws.control_law_utilities import ControlLawType
 from rattlesnake.control_laws.abstract_control_law import (
     ControlParameters
 )
@@ -52,18 +52,27 @@ from rattlesnake.utilities import (
 )
 
 CONTROL_TYPE = EnvironmentType.RANDOM
-# region Control Law Utilities
+
+# Integer codes stored in control_python_function_type by files saved before
+# control_parameters were introduced. Code 1 was the removed generator type.
+_LEGACY_CONTROL_TYPES = {
+    0: ControlLawType.FUNCTION,
+    2: ControlLawType.CLASS,
+    3: ControlLawType.INTERACTIVE_CLASS,
+}
 
 
-class RandomControlLawType(Enum):
-    """Enumeration containing acceptable types of objects to use for a control law"""
-
-    FUNCTION = 0
-    GENERATOR = 1
-    CLASS = 2
-    INTERACTIVE_CLASS = 3
-
-# endregion
+def _legacy_control_type(value):
+    """Converts a legacy control_python_function_type code to a ControlLawType"""
+    try:
+        return _LEGACY_CONTROL_TYPES[int(value)]
+    except KeyError:
+        if int(value) == 1:
+            raise ValueError(
+                "This file uses a generator control law; generator control laws are "
+                "no longer supported. Use a function or class instead."
+            ) from None
+        raise ValueError(f"Unknown legacy control law type {value}") from None
 
 
 def _parse_scalar_string(value):
@@ -410,22 +419,26 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
             )
 
         if inspect.isgeneratorfunction(function):
-            actual_type = RandomControlLawType.GENERATOR
-        elif inspect.isclass(function) and issubclass(
+            raise RattlesnakeError(
+                f"{self.environment_name} control law "
+                f"{self.control_script_data.control_object} is a generator; generator "
+                "control laws are no longer supported. Use a function or class instead."
+            )
+        if inspect.isclass(function) and issubclass(
             function, AbstractControlLawComputation
         ):
-            actual_type = RandomControlLawType.INTERACTIVE_CLASS
+            actual_type = ControlLawType.INTERACTIVE_CLASS
         elif inspect.isclass(function):
-            actual_type = RandomControlLawType.CLASS
+            actual_type = ControlLawType.CLASS
         else:
             if not callable(function):
                 raise RattlesnakeError(
                     f"{self.environment_name} control function "
                     f"{self.control_script_data.control_object} is not callable"
                 )
-            actual_type = RandomControlLawType.FUNCTION
+            actual_type = ControlLawType.FUNCTION
 
-        if actual_type != RandomControlLawType(self.control_script_data.control_type):
+        if actual_type != ControlLawType(self.control_script_data.control_type):
             raise RattlesnakeError(
                 f"{self.environment_name} control_script_data.control_type "
                 f"({self.control_script_data.control_type}) does not match what "
@@ -630,7 +643,7 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
         # Control Data
         if "control_parameters" in netcdf_group_handle.groups:
             control_grp = netcdf_group_handle.groups["control_parameters"]
-            control_type = RandomControlLawType(control_grp.control_type)
+            control_type = ControlLawType(control_grp.control_type)
             control_script = control_grp.control_script
             control_object = control_grp.control_object
 
@@ -650,7 +663,9 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
             control_script_data = ControlParameters(
                 control_script=netcdf_group_handle.control_python_script,
                 control_object=netcdf_group_handle.control_python_function,
-                control_type=RandomControlLawType(netcdf_group_handle.control_python_function_type),
+                control_type=_legacy_control_type(
+                    netcdf_group_handle.control_python_function_type
+                ),
                 control_parameters=netcdf_group_handle.control_python_function_parameters,
             )
 
@@ -917,17 +932,19 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
         if control_script:
             python_control_module = load_python_module(control_script)
             function = getattr(python_control_module, control_object)
-            control_type = None
             if inspect.isgeneratorfunction(function):
-                control_type = RandomControlLawType.GENERATOR
-            elif inspect.isclass(function) and issubclass(
+                raise ValueError(
+                    f"Control law {control_object} is a generator; generator control "
+                    "laws are no longer supported. Use a function or class instead."
+                )
+            if inspect.isclass(function) and issubclass(
                 function, AbstractControlLawComputation
             ):
-                control_type = RandomControlLawType.INTERACTIVE_CLASS
+                control_type = ControlLawType.INTERACTIVE_CLASS
             elif inspect.isclass(function):
-                control_type = RandomControlLawType.CLASS
+                control_type = ControlLawType.CLASS
             else:
-                control_type = RandomControlLawType.FUNCTION
+                control_type = ControlLawType.FUNCTION
         else:
             control_type = None
 

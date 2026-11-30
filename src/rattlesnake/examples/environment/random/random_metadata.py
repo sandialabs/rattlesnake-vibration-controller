@@ -11,9 +11,7 @@ from rattlesnake.environment.random_vibration_sys_id_environment import (
     RandomVibrationMetadata,
     RandomVibrationInstructions,
 )
-from rattlesnake.environment.random_vibration_sys_id_metadata import (
-    RandomControlLawType
-)
+from rattlesnake.control_laws.control_law_utilities import ControlLawType
 from rattlesnake.profile_manager import ProfileEvent
 from rattlesnake.environment.environment_utilities import EnvironmentType
 
@@ -34,7 +32,7 @@ def worksheet_random_metadata(hardware_metadata):
         "rattlesnake.control_laws.random_vibration_sys_id_control_law"
     )
     control_object = "buzz_control"
-    control_type = RandomControlLawType.FUNCTION
+    control_type = ControlLawType.FUNCTION
     control_parameters = ""
     metadata.control_script_data = ControlParameters(
         control_script=control_script,
@@ -89,7 +87,7 @@ def manual_random_metadata(hardware_metadata, **overrides):
     control_script_data = ControlParameters(
         control_script = "rattlesnake.control_laws.random_vibration_sys_id_control_law",
         control_object = "buzz_control",
-        control_type = RandomControlLawType.FUNCTION,
+        control_type = ControlLawType.FUNCTION,
         control_parameters = {}
     )
     control_channel_indices = [0, 1, 2]

@@ -58,9 +58,9 @@ from rattlesnake.utilities import (
     _direction_map,
 )
 from rattlesnake.environment.random_vibration_sys_id_metadata import (
-    RandomControlLawType,
     RandomVibrationMetadata,
 )
+from rattlesnake.control_laws.control_law_utilities import ControlLawType
 from rattlesnake.process.data_collector import (
     Acceptance,
     AcquisitionType,
@@ -477,7 +477,7 @@ class RandomVibrationEnvironment(SysIdEnvironment):
     def send_interactive_command(self, command):
         """General method that can be used by an interactive UI object to pass commands and data to
         its corresponding computation object"""
-        if self.environment_metadata.control_script_data.control_type == RandomControlLawType.INTERACTIVE_CLASS:  # Interactive
+        if self.environment_metadata.control_script_data.control_type == ControlLawType.INTERACTIVE_CLASS:  # Interactive
             self.queue_container.data_analysis_command_queue.put(
                 self.environment_name,
                 (ControlLawCommands.SEND_INTERACTIVE_COMMAND, command),

@@ -11,9 +11,7 @@ from rattlesnake.environment.random_vibration_sys_id_environment import (
     RandomVibrationInstructions,
     RandomVibrationCommands,
 )
-from rattlesnake.environment.random_vibration_sys_id_metadata import (
-    RandomControlLawType
-)
+from rattlesnake.control_laws.control_law_utilities import ControlLawType
 from rattlesnake.environment.sds_sys_id_metadata import (
     SDSMetadata,
     ToneParameters,
@@ -25,7 +23,6 @@ from rattlesnake.environment.sds_sys_id_metadata import (
     SRSType,
     SRSDisplacementType,
     SDSParameters,
-    SDSControlLawType,
     SpecParameters,
 )
 from rattlesnake.control_laws.abstract_control_law import ControlParameters
@@ -113,7 +110,7 @@ def build_combined_controller(threaded=False):
         control_script_data=ControlParameters(
             control_script="rattlesnake.control_laws.random_vibration_sys_id_control_law",
             control_object="buzz_control",
-            control_type=RandomControlLawType.FUNCTION,
+            control_type=ControlLawType.FUNCTION,
             control_parameters={}
         ),
         control_channel_indices=[
@@ -207,7 +204,7 @@ def build_combined_controller(threaded=False):
     control_parameters = ControlParameters(
         control_script="rattlesnake.control_laws.sds_sys_id_control_law",
         control_object="default_control_law",
-        control_type=SDSControlLawType.FUNCTION,
+        control_type=ControlLawType.FUNCTION,
         control_parameters={},
     )
 

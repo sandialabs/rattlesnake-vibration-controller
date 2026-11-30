@@ -28,9 +28,7 @@ from rattlesnake.environment.random_vibration_sys_id_environment import (
     RandomVibrationInstructions,
 )
 from rattlesnake.control_laws.abstract_control_law import ControlParameters
-from rattlesnake.environment.random_vibration_sys_id_metadata import (
-    RandomControlLawType,
-)
+from rattlesnake.control_laws.control_law_utilities import ControlLawType
 from rattlesnake.process.abstract_sysid_data_analysis import SysIdDataPackage
 from rattlesnake.hardware.abstract_hardware import HardwareMetadata
 from rattlesnake.process.random_vibration_sys_id_data_analysis import (
@@ -612,7 +610,7 @@ class RandomVibrationUI(SysIdEnvironmentUI):
             names=["Real Prediction", "Imag Prediction"],
         )
         # Create the interactive control law if necessary
-        if self.control_function_type == RandomControlLawType.INTERACTIVE_CLASS:
+        if self.control_function_type == ControlLawType.INTERACTIVE_CLASS:
             control_class = getattr(
                 self.python_control_module,
                 self.definition_widget.control_function_input.itemText(
@@ -881,11 +879,8 @@ class RandomVibrationUI(SysIdEnvironmentUI):
         for objname, obj in members:
             valid_control_law = True
             extra_arguments = []
-            # Generator-based control law
-            if inspect.isgenerator(obj):
-                valid_control_laws.append([objname, extra_arguments])
-            # Function-based control law
-            elif inspect.isfunction(obj):
+            # Function-based control law (generators are not supported)
+            if inspect.isfunction(obj) and not inspect.isgeneratorfunction(obj):
                 signature = inspect.signature(obj)
                 parameters = signature.parameters
 
@@ -1175,16 +1170,14 @@ class RandomVibrationUI(SysIdEnvironmentUI):
             )
         except AttributeError:
             return
-        if inspect.isgeneratorfunction(function):
-            self.control_function_type = RandomControlLawType.GENERATOR
-        elif inspect.isclass(function) and issubclass(
+        if inspect.isclass(function) and issubclass(
             function, AbstractControlLawComputation
         ):
-            self.control_function_type = RandomControlLawType.INTERACTIVE_CLASS
+            self.control_function_type = ControlLawType.INTERACTIVE_CLASS
         elif inspect.isclass(function):
-            self.control_function_type = RandomControlLawType.CLASS
+            self.control_function_type = ControlLawType.CLASS
         else:
-            self.control_function_type = RandomControlLawType.FUNCTION
+            self.control_function_type = ControlLawType.FUNCTION
         self.definition_widget.control_function_type_display.setText(
             self.control_function_type.name.split('_')[0].capitalize()
         )

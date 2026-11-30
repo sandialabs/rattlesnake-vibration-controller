@@ -15,9 +15,9 @@ from rattlesnake.environment.sds_sys_id_metadata import (
     SRSDisplacementType,
     SDSParameters,
     SpecParameters,
-    SDSControlLawType,
     convert_decay_strategy,
 )
+from rattlesnake.control_laws.control_law_utilities import ControlLawType
 from rattlesnake.engine import RattlesnakeController
 from rattlesnake.environment.sds_sys_id_utilities import (
     octspace,
@@ -65,9 +65,9 @@ import netCDF4 as nc4
 
 CONTROL_TYPE = EnvironmentType.SDS
 CONTROL_FUNCTION_TYPE_NAMES = {
-    SDSControlLawType.FUNCTION: "Function",
-    SDSControlLawType.CLASS: "Class",
-    SDSControlLawType.INTERACTIVE_CLASS: "Interactive",
+    ControlLawType.FUNCTION: "Function",
+    ControlLawType.CLASS: "Class",
+    ControlLawType.INTERACTIVE_CLASS: "Interactive",
 }
 MAXIMUM_NAME_LENGTH = 50
 
@@ -1090,13 +1090,13 @@ class SDSUI(SysIdEnvironmentUI):
 
         if inspect.isclass(obj):
             if hasattr(obj, "send_command") or hasattr(obj, "update_parameters"):
-                self.control_function_type = SDSControlLawType.INTERACTIVE_CLASS
+                self.control_function_type = ControlLawType.INTERACTIVE_CLASS
             else:
-                self.control_function_type = SDSControlLawType.CLASS
+                self.control_function_type = ControlLawType.CLASS
         else:
             # SDS doesn't currently use generator-style control laws, so
             # generators are treated as functions
-            self.control_function_type = SDSControlLawType.FUNCTION
+            self.control_function_type = ControlLawType.FUNCTION
         self.definition_widget.control_function_type_display.setText(
             CONTROL_FUNCTION_TYPE_NAMES[self.control_function_type]
         )
@@ -1148,7 +1148,7 @@ class SDSUI(SysIdEnvironmentUI):
             self.definition_widget.control_function_input.currentIndex()
         )
         control_function_type = (
-            SDSControlLawType.FUNCTION
+            ControlLawType.FUNCTION
             if self.control_function_type is None
             else self.control_function_type
         )
@@ -1407,7 +1407,9 @@ class SDSUI(SysIdEnvironmentUI):
             self.run_widget.control_channel_selector.blockSignals(True)
             self.run_widget.control_channel_selector.clear()
             for i, control_name in enumerate(self.initialized_control_names):
-                self.run_widget.control_channel_selector.addItem(f"{i + 1}: {control_name}")
+                self.run_widget.control_channel_selector.addItem(
+                    f"{i + 1}: {control_name}"
+                )
             self.run_widget.control_channel_selector.blockSignals(False)
 
             self.prediction_table.sds_table = None

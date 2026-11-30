@@ -31,6 +31,7 @@ from rattlesnake.environment.abstract_sysid_environment import SysIdEnvironmentM
 from rattlesnake.environment.sds_sys_id_utilities import octspace, DecayedSineTable
 from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.control_laws.abstract_control_law import ControlParameters
+from rattlesnake.control_laws.control_law_utilities import ControlLawType
 from rattlesnake.hardware.abstract_hardware import HardwareMetadata
 from rattlesnake.process.abstract_sysid_data_analysis import SysIdMetadata
 
@@ -320,14 +321,6 @@ class SpecParameters:
         self.srs_lower_limit = srs_lower_limit
         self.srs_upper_limit = srs_upper_limit
         self.num_hits = num_hits
-
-
-class SDSControlLawType(Enum):
-    """Enumeration containing acceptable types of objects to use for a control law"""
-
-    FUNCTION = 0
-    CLASS = 1
-    INTERACTIVE_CLASS = 2
 
 
 def _parse_scalar_string(value):
@@ -792,11 +785,11 @@ class SDSMetadata(SysIdEnvironmentMetadata):
         control_object = worksheet.cell(20, 2).value
         control_type_text = str(worksheet.cell(21, 2).value).strip().lower()
         if control_type_text == "function":
-            control_type = SDSControlLawType.FUNCTION
+            control_type = ControlLawType.FUNCTION
         elif control_type_text == "class":
-            control_type = SDSControlLawType.CLASS
+            control_type = ControlLawType.CLASS
         elif control_type_text == "interactive":
-            control_type = SDSControlLawType.INTERACTIVE_CLASS
+            control_type = ControlLawType.INTERACTIVE_CLASS
         else:
             raise ValueError(f"Unknown control type {worksheet.cell(21, 2).value}")
 
@@ -1045,7 +1038,7 @@ class SDSMetadata(SysIdEnvironmentMetadata):
         # Control parameters
         # ----------------------------
         control_grp = netcdf_group_handle.groups["control_parameters"]
-        control_type = SDSControlLawType(control_grp.control_type)
+        control_type = ControlLawType(control_grp.control_type)
         control_script = control_grp.control_script
         control_object = control_grp.control_object
 
