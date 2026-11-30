@@ -7,11 +7,11 @@ from qtpy import QtCore, QtWidgets, uic
 from qtpy.QtCore import Qt
 
 from rattlesnake.engine import RattlesnakeController
+from rattlesnake.control_laws.control_law_utilities import load_control_module
 from rattlesnake.utilities import (
     DIRECTORY,
     GlobalCommands,
     db2scale,
-    load_control_module,
     rms_time,
     load_time_history,
 )

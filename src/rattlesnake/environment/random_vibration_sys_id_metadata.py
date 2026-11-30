@@ -28,7 +28,7 @@ import numpy as np
 import openpyxl
 import scipy.signal as sig
 
-from rattlesnake.control_laws.control_law_utilities import ControlLawType
+from rattlesnake.control_laws.control_law_utilities import ControlLawType, load_control_module
 from rattlesnake.control_laws.abstract_control_law import (
     ControlParameters
 )
@@ -47,7 +47,6 @@ from rattlesnake.process.abstract_sysid_data_analysis import SysIdMetadata
 from rattlesnake.utilities import (
     RattlesnakeError,
     _direction_map,
-    load_python_module,
     worksheet_cell_str,
 )
 
@@ -403,7 +402,7 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
             )
 
         try:
-            module = load_python_module(self.control_script_data.control_script)
+            module = load_control_module(self.control_script_data.control_script)
         except Exception as e:
             raise RattlesnakeError(
                 f"{self.environment_name} could not load control script "
@@ -930,7 +929,7 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
 
         # Find python module type
         if control_script:
-            python_control_module = load_python_module(control_script)
+            python_control_module = load_control_module(control_script)
             function = getattr(python_control_module, control_object)
             if inspect.isgeneratorfunction(function):
                 raise ValueError(

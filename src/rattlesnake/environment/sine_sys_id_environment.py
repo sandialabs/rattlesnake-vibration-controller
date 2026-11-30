@@ -34,12 +34,12 @@ import numpy as np
 import openpyxl
 import scipy.signal as sig
 
+from rattlesnake.control_laws.control_law_utilities import load_control_module
 from rattlesnake.utilities import (
     VerboseMessageQueue,
     GlobalCommands,
     RattlesnakeError,
     flush_queue,
-    load_control_module,
     scale2db,
     wrap,
     db2scale,

@@ -36,6 +36,7 @@ import netCDF4 as nc4
 import numpy as np
 import scipy.signal as sig
 
+from rattlesnake.control_laws.control_law_utilities import load_control_module
 from rattlesnake.utilities import (
     GlobalCommands,
     RattlesnakeError,
@@ -43,7 +44,6 @@ from rattlesnake.utilities import (
     db2scale,
     align_signals,
     shift_signal,
-    load_control_module,
     load_time_history,
     trac,
 )

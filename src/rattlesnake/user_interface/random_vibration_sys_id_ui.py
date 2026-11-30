@@ -28,7 +28,7 @@ from rattlesnake.environment.random_vibration_sys_id_environment import (
     RandomVibrationInstructions,
 )
 from rattlesnake.control_laws.abstract_control_law import ControlParameters
-from rattlesnake.control_laws.control_law_utilities import ControlLawType
+from rattlesnake.control_laws.control_law_utilities import ControlLawType, load_control_module
 from rattlesnake.process.abstract_sysid_data_analysis import SysIdDataPackage
 from rattlesnake.hardware.abstract_hardware import HardwareMetadata
 from rattlesnake.process.random_vibration_sys_id_data_analysis import (
@@ -51,7 +51,6 @@ from rattlesnake.user_interface.ui_utilities import (
 from rattlesnake.utilities import (
     _direction_map,
     DIRECTORY,
-    load_control_module,
 )
 
 CONTROL_TYPE = EnvironmentType.RANDOM

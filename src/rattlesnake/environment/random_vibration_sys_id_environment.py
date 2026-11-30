@@ -53,7 +53,6 @@ from rattlesnake.utilities import (
     RattlesnakeError,
     VerboseMessageQueue,
     db2scale,
-    load_control_module,
     worksheet_cell_str,
     _direction_map,
 )

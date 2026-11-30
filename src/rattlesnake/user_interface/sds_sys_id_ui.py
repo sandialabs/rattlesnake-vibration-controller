@@ -17,7 +17,7 @@ from rattlesnake.environment.sds_sys_id_metadata import (
     SpecParameters,
     convert_decay_strategy,
 )
-from rattlesnake.control_laws.control_law_utilities import ControlLawType
+from rattlesnake.control_laws.control_law_utilities import ControlLawType, load_control_module
 from rattlesnake.engine import RattlesnakeController
 from rattlesnake.environment.sds_sys_id_utilities import (
     octspace,
@@ -43,7 +43,6 @@ from rattlesnake.utilities import (
     VerboseMessageQueue,
     load_time_history,
     db2scale,
-    load_python_module,
     DIRECTORY,
 )
 from rattlesnake.user_interface.sds_sys_id_ui_utilities import (
@@ -1013,7 +1012,7 @@ class SDSUI(SysIdEnvironmentUI):
                 )
                 if filename == "":
                     return
-            self.python_control_module = load_python_module(filename)
+            self.python_control_module = load_control_module(filename)
 
         # Any valid control law must have the required arguments
 

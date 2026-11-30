@@ -21,7 +21,11 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
+import importlib
+import os
 from enum import Enum
+
+from rattlesnake.utilities import load_python_module
 
 
 class ControlLawType(Enum):
@@ -30,3 +34,12 @@ class ControlLawType(Enum):
     FUNCTION = 0
     CLASS = 1
     INTERACTIVE_CLASS = 2
+
+
+def load_control_module(control_script):
+    """
+    Loads a python module or control script file. Used for control law imports.
+    """
+    if not control_script.endswith(".py") and not os.path.isfile(control_script):
+        return importlib.import_module(control_script)
+    return load_python_module(control_script)

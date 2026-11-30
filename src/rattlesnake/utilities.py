@@ -1025,7 +1025,8 @@ def save_csv_matrix(data, file):
 
 
 def load_python_module(module_path):
-    """Loads in the Python file at the specified path as a module at runtime
+    """
+    Loads in the Python file at the specified path as a module at runtime
 
     Parameters
     ----------
@@ -1045,16 +1046,10 @@ def load_python_module(module_path):
     else:
         spec = importlib.util.find_spec(module_path)
         if spec is None:
-            raise ImportError(f'Could not find spec for module at: {module_path}')
+            raise ImportError(f"Could not find spec for module at: {module_path}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def load_control_module(control_script):
-    if not control_script.endswith(".py") and not os.path.isfile(control_script):
-        return importlib.import_module(control_script)
-    return load_python_module(control_script)
 
 
 def worksheet_cell_str(value, default=""):
