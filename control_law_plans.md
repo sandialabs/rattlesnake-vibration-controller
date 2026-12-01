@@ -24,8 +24,8 @@ We need to expand the capabilities of the control laws to be extended to do:
 ## Plans
 - Implement a popout dialog box for selecting control laws in the RandomUI
   - Create a ControlLawUtilities file
-    - Standardize ControlLawTypes
-      - Remove Generator support
+    - [x] Standardize ControlLawTypes
+      - [x] Remove Generator support
     - Move load module into utilities
     - Move control law parameters into utilities
   - Create UI dialog popout for importing control laws (This will be the master control law UI)

@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Iterable, Literal, get_args, get_origin
 
-from qtpy import QtWidgets, uic
+from qtpy import QtGui, QtWidgets, uic
 
 from rattlesnake.control_laws.control_law_utilities import (
     ControlLawType,
@@ -307,16 +307,238 @@ def set_widget_value(widget: QtWidgets.QWidget, value):
 class ControlModuleDialog(QtWidgets.QDialog):
     """Dialog for choosing a control law and its parameters"""
 
-    def __init__(self, parent: QtWidgets.QWidget | None = None):
-        """Creates the dialog from the control law selector UI file
+    @staticmethod
+    def select_control_law(
+        required_arguments: Iterable[str],
+        current_control_parameters: ControlParameters | None = None,
+        interactive_base_class: type | None = None,
+        parent: QtWidgets.QWidget | None = None,
+    ) -> tuple[bool, ControlParameters | None]:
+        """Brings up the control law dialog box
 
         Parameters
         ----------
-        parent : QWidget or None
-            Parent of the dialog.
+        required_arguments : Iterable[str]
+            Arguments the environment passes to every control law.  Only
+            functions and classes accepting all of them are listed, and they
+            are not shown as parameters.
+        current_control_parameters : ControlParameters, optional
+            The current selection, used to fill the dialog when it opens.
+        interactive_base_class : type, optional
+            Base class marking a class-based control law as interactive.
+        parent : QWidget, optional
+            A parent widget to the dialog box.
+
+        Returns
+        -------
+        result : bool
+            True if the dialog box was accepted, False if not.
+        control_parameters : ControlParameters or None
+            The selected control law and its parameter values, or None if no
+            control law is selected.
+        """
+        dialog = ControlModuleDialog(
+            parent, required_arguments, current_control_parameters, interactive_base_class
+        )
+        result = dialog.exec_() == QtWidgets.QDialog.Accepted
+        return result, dialog.control_parameters()
+
+    def __init__(
+        self,
+        parent: QtWidgets.QWidget | None,
+        required_arguments: Iterable[str],
+        current_control_parameters: ControlParameters | None = None,
+        interactive_base_class: type | None = None,
+    ):
+        """Creates the dialog from the control law selector UI file
+
+        Parameters are the same as for select_control_law.
         """
         super().__init__(parent)
         control_law_selector_ui_path = os.path.join(
             DIRECTORY, "user_interface", "ui_files", "control_law_selector.ui"
         )
         uic.loadUi(control_law_selector_ui_path, self)
+        self.setWindowTitle("Control Law Selector")
+
+        self.required_arguments = frozenset(required_arguments)
+        self.interactive_base_class = interactive_base_class
+        self.control_script: str | None = None
+        self.control_laws: list[ControlLawDefinition] = []
+        self.parameter_widgets: dict[str, QtWidgets.QWidget] = {}
+
+        self.control_function_model = QtGui.QStandardItemModel(self)
+        self.control_function_list.setModel(self.control_function_model)
+        self.control_function_list.setSelectionMode(
+            QtWidgets.QAbstractItemView.SingleSelection
+        )
+        self.control_function_list.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+
+        self.connect_callbacks()
+
+        if current_control_parameters is not None and current_control_parameters.control_script:
+            self.set_control_parameters(current_control_parameters)
+        self.update_ok_button()
+
+    def connect_callbacks(self):
+        """Connects callback functions to the dialog widgets"""
+        self.control_script_load_file_button.clicked.connect(self.import_control_script)
+        self.control_function_list.selectionModel().currentChanged.connect(
+            self.update_parameter_widgets
+        )
+        self.buttonBox.accepted.connect(self.accept)
+        self.buttonBox.rejected.connect(self.reject)
+
+    # Script loading
+    def import_control_script(self):
+        """Asks the user for a Python file and lists the control laws in it"""
+        filename, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self, "Select Python Module", filter="Python Modules (*.py)"
+        )
+        if filename:
+            self.load_control_script(filename)
+
+    def load_control_script(self, control_script: str) -> bool:
+        """Loads a control script and lists the valid control laws found in it
+
+        On failure an error is shown and the previous list is kept.
+
+        Parameters
+        ----------
+        control_script : str
+            Path to a .py file or an importable module name.
+
+        Returns
+        -------
+        bool
+            True if the script was loaded and contains at least one control law.
+        """
+        try:
+            control_laws = find_control_laws(
+                load_control_module(control_script),
+                self.required_arguments,
+                self.interactive_base_class,
+            )
+        except Exception as error:  # pylint: disable=broad-exception-caught
+            QtWidgets.QMessageBox.critical(
+                self, "Could not load control script", f"{control_script}\n\n{error}"
+            )
+            return False
+        if not control_laws:
+            QtWidgets.QMessageBox.critical(
+                self,
+                "No control laws found",
+                f"{control_script} does not contain any function or class accepting "
+                f"the arguments this environment requires:\n\n"
+                f"{', '.join(sorted(self.required_arguments))}",
+            )
+            return False
+
+        self.control_script = control_script
+        self.control_laws = control_laws
+        self.control_function_model.clear()
+        for control_law in control_laws:
+            item = QtGui.QStandardItem(control_law.name)
+            item.setToolTip(control_law.docstring)
+            self.control_function_model.appendRow(item)
+        self.select_control_law_by_name(control_laws[0].name)
+        return True
+
+    # Control law selection
+    def select_control_law_by_name(self, name: str) -> bool:
+        """Selects a control law in the list, returning False if it is not found"""
+        matches = self.control_function_model.findItems(name)
+        if not matches:
+            return False
+        self.control_function_list.setCurrentIndex(matches[0].index())
+        return True
+
+    @property
+    def selected_control_law(self) -> ControlLawDefinition | None:
+        """The definition of the currently selected control law"""
+        index = self.control_function_list.currentIndex()
+        if index.isValid() and 0 <= index.row() < len(self.control_laws):
+            return self.control_laws[index.row()]
+        return None
+
+    # Parameter widgets
+    def update_parameter_widgets(self):
+        """Rebuilds the parameter widgets for the selected control law"""
+        layout = self.control_parameters_widget_layout
+        while layout.count():
+            item = layout.takeAt(0)
+            if item.widget() is not None:
+                item.widget().deleteLater()
+        self.parameter_widgets.clear()
+
+        control_law = self.selected_control_law
+        if control_law is not None:
+            for argument in control_law.extra_arguments:
+                widget = create_widget_for_type(argument.annotation, argument.default)
+                layout.addRow(f"{argument.name}:", widget)
+                self.parameter_widgets[argument.name] = widget
+            if not control_law.extra_arguments:
+                # Control laws without typed extra arguments parse free text themselves
+                widget = QtWidgets.QTextEdit()
+                widget.setAcceptRichText(False)
+                widget.setPlaceholderText("Extra parameters passed to the control law as text")
+                layout.addRow(widget)
+                self.parameter_widgets[LEGACY_PARAMETERS_KEY] = widget
+        self.update_ok_button()
+
+    def set_parameter_values(self, values: dict | None):
+        """Fills the parameter widgets, warning about values that could not be applied"""
+        problems = []
+        for name, value in (values or {}).items():
+            widget = self.parameter_widgets.get(name)
+            if widget is None:
+                problems.append(f"{name}: not a parameter of this control law")
+                continue
+            try:
+                set_widget_value(widget, value)
+            except (TypeError, ValueError) as error:
+                problems.append(f"{name}: {error}")
+        if problems:
+            QtWidgets.QMessageBox.warning(
+                self,
+                "Some parameters were not restored",
+                "These parameters could not be applied and were left at their "
+                "defaults:\n\n" + "\n".join(problems),
+            )
+
+    # ControlParameters conversion
+    def set_control_parameters(self, control_parameters: ControlParameters):
+        """Fills the dialog from an existing ControlParameters object"""
+        if not self.load_control_script(control_parameters.control_script):
+            return
+        if control_parameters.control_object and not self.select_control_law_by_name(
+            control_parameters.control_object
+        ):
+            QtWidgets.QMessageBox.warning(
+                self,
+                "Control law not found",
+                f"{control_parameters.control_object} was not found in "
+                f"{control_parameters.control_script}.",
+            )
+            return
+        self.set_parameter_values(control_parameters.control_parameters)
+
+    def control_parameters(self) -> ControlParameters | None:
+        """Builds a ControlParameters object from the current selection"""
+        control_law = self.selected_control_law
+        if control_law is None:
+            return None
+        return ControlParameters(
+            control_script=self.control_script,
+            control_object=control_law.name,
+            control_type=control_law.control_type,
+            control_parameters={
+                name: get_widget_value(widget) for name, widget in self.parameter_widgets.items()
+            },
+        )
+
+    def update_ok_button(self):
+        """Only allows the dialog to be accepted once a control law is selected"""
+        self.buttonBox.button(QtWidgets.QDialogButtonBox.Ok).setEnabled(
+            self.selected_control_law is not None
+        )
