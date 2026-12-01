@@ -6,7 +6,6 @@ from rattlesnake.main import launch_rattlesnake_ui
 from rattlesnake.user_interface.user_interface import build_rattlesnake_app
 from rattlesnake.hardware.state_space_virtual_hardware import StateSpaceMetadata
 from rattlesnake.hardware.abstract_hardware import HardwareMetadata
-from rattlesnake.control_laws.abstract_control_law import ControlParameters
 from rattlesnake.environment.sds_sys_id_metadata import (
     SDSMetadata,
     ToneParameters,
@@ -20,7 +19,7 @@ from rattlesnake.environment.sds_sys_id_metadata import (
     SDSParameters,
     SpecParameters,
 )
-from rattlesnake.control_laws.control_law_utilities import ControlLawType
+from rattlesnake.control_laws.control_law_utilities import ControlLawType, ControlParameters
 from rattlesnake.process.abstract_sysid_data_analysis import SysIdMetadata
 from rattlesnake.process.streaming import StreamType, StreamMetadata
 from rattlesnake.examples.defaults import DIRECTORY as rattlesnake_directory

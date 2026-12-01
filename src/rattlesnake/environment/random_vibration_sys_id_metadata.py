@@ -28,9 +28,10 @@ import numpy as np
 import openpyxl
 import scipy.signal as sig
 
-from rattlesnake.control_laws.control_law_utilities import ControlLawType, load_control_module
-from rattlesnake.control_laws.abstract_control_law import (
-    ControlParameters
+from rattlesnake.control_laws.control_law_utilities import (
+    ControlLawType,
+    ControlParameters,
+    load_control_module,
 )
 from rattlesnake.control_laws.abstract_interactive_control_law import (
     AbstractControlLawComputation,

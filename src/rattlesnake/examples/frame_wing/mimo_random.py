@@ -8,8 +8,7 @@ from rattlesnake.hardware.abstract_hardware import HardwareMetadata
 from rattlesnake.environment.random_vibration_sys_id_environment import (
     RandomVibrationMetadata,
 )
-from rattlesnake.control_laws.control_law_utilities import ControlLawType
-from rattlesnake.control_laws.abstract_control_law import ControlParameters
+from rattlesnake.control_laws.control_law_utilities import ControlLawType, ControlParameters
 from rattlesnake.environment.random_vibration_sys_id_utilities import load_specification
 from rattlesnake.process.abstract_sysid_data_analysis import SysIdMetadata
 from rattlesnake.process.streaming import StreamType, StreamMetadata

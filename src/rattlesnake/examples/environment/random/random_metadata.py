@@ -5,13 +5,12 @@ import openpyxl
 import rattlesnake.examples.defaults as defaults
 from rattlesnake.utilities import GlobalCommands
 from rattlesnake.load_utilities import load_profile_from_workbook
-from rattlesnake.control_laws.abstract_control_law import ControlParameters
 from rattlesnake.environment.random_vibration_sys_id_environment import (
     RandomVibrationCommands,
     RandomVibrationMetadata,
     RandomVibrationInstructions,
 )
-from rattlesnake.control_laws.control_law_utilities import ControlLawType
+from rattlesnake.control_laws.control_law_utilities import ControlLawType, ControlParameters
 from rattlesnake.profile_manager import ProfileEvent
 from rattlesnake.environment.environment_utilities import EnvironmentType
 

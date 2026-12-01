@@ -2,7 +2,6 @@ from qtpy import QtCore, QtWidgets, uic
 from qtpy.QtCore import Qt, QTime
 from rattlesnake.user_interface.abstract_sys_id_user_interface import SysIdEnvironmentUI
 from rattlesnake.environment.environment_utilities import EnvironmentType
-from rattlesnake.control_laws.abstract_control_law import ControlParameters
 from rattlesnake.environment.sds_sys_id_metadata import (
     SDSMetadata,
     ToneStrategy,
@@ -17,7 +16,11 @@ from rattlesnake.environment.sds_sys_id_metadata import (
     SpecParameters,
     convert_decay_strategy,
 )
-from rattlesnake.control_laws.control_law_utilities import ControlLawType, load_control_module
+from rattlesnake.control_laws.control_law_utilities import (
+    ControlLawType,
+    ControlParameters,
+    load_control_module,
+)
 from rattlesnake.engine import RattlesnakeController
 from rattlesnake.environment.sds_sys_id_utilities import (
     octspace,
