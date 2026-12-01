@@ -4,10 +4,15 @@ import inspect
 import traceback
 
 from qtpy import QtWidgets, QtCore
-from rattlesnake.control_laws.abstract_interactive_control_law import (
-    AbstractControlLawUI,
-    AbstractControlLawComputation,
+from rattlesnake.control_laws.abstract_control_law import (
+    AbstractControlClass,
+    RandomControlData,
 )
+from rattlesnake.control_laws.abstract_interactive_control_law import (
+    AbstractInteractiveControlClass,
+    AbstractInteractiveControlUI,
+)
+from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.utilities import VerboseMessageQueue, rms_csd
 
 def cpsd_coherence(cpsd):
@@ -416,75 +421,44 @@ def buzz_control_generator():
         # Assign the output_cpsd so it is yielded next time through the loop
         output_cpsd = tf_pinv@modified_spec@tf_pinv.conjugate().transpose(0,2,1)
 
-class buzz_control_class:
-    def __init__(self,
-                 specification : np.ndarray, # Specifications
-                 warning_levels  : np.ndarray, # Warning levels
-                 abort_levels  : np.ndarray, # Abort Levels
-                 extra_parameters : str, # Extra parameters for the control law
-                 transfer_function : np.ndarray = None,  # Transfer Functions
-                 noise_response_cpsd : np.ndarray = None,  # Noise levels and correlation 
-                 noise_reference_cpsd : np.ndarray = None, # from the system identification
-                 sysid_response_cpsd : np.ndarray = None,  # Response levels and correlation
-                 sysid_reference_cpsd : np.ndarray = None, # from the system identification
-                 multiple_coherence : np.ndarray = None, # Coherence from the system identification
-                 frames = None, # Number of frames in the CPSD and FRF matrices
-                 total_frames = None, # Total frames that could be in the CPSD and FRF matrices
-                 last_response_cpsd : np.ndarray = None, # Last Control Response for Error Correction
-                 last_output_cpsd : np.ndarray = None, # Last Control Excitation for Drive-based control
-                 ):
-        # Store the specification to the class
-        if sysid_response_cpsd is None: # If it's the first time through we won't have a buzz test yet
-            self.specification = specification
-        else: # Otherwise we can compute the modified spec right away
-            self.specification = self.match_coherence_phase(specification, sysid_response_cpsd)
-            
-    def system_id_update(self,
-                         transfer_function : np.ndarray = None,  # Transfer Functions
-                         noise_response_cpsd : np.ndarray = None,  # Noise levels and correlation 
-                         noise_reference_cpsd : np.ndarray = None, # from the system identification
-                         sysid_response_cpsd : np.ndarray = None,  # Response levels and correlation
-                         sysid_reference_cpsd : np.ndarray = None, # from the system identification
-                         multiple_coherence : np.ndarray = None, # Coherence from the system identification
-                         frames = None, # Number of frames in the CPSD and FRF matrices
-                         total_frames = None, # Total frames that could be in the CPSD and FRF matrices
-                         ):
-        # Update the specification with the buzz_cpsd
-        self.specification = self.match_coherence_phase(self.specification,sysid_response_cpsd)
+class buzz_control_class(AbstractControlClass):
+    """Pseudoinverse control to a specification modified to match the buzz test
 
-    def control(self,
-                transfer_function : np.ndarray = None,  # Transfer Functions
-                multiple_coherence : np.ndarray = None, # Coherence from the system identification
-                frames = None, # Number of frames in the CPSD and FRF matrices
-                total_frames = None, # Total frames that could be in the CPSD and FRF matrices
-                last_response_cpsd : np.ndarray = None, # Last Control Response for Error Correction
-                last_output_cpsd : np.ndarray = None) -> np.ndarray:
-        # Perform the control
-        tf_pinv = np.linalg.pinv(transfer_function)
-        return tf_pinv @ self.specification @ tf_pinv.conjugate().transpose(0,2,1)
-        
-    def cpsd_coherence(self,cpsd):
-        num = np.abs(cpsd)**2
-        den = (cpsd[:,np.newaxis,np.arange(cpsd.shape[1]),np.arange(cpsd.shape[2])]*
-               cpsd[:,np.arange(cpsd.shape[1]),np.arange(cpsd.shape[2]),np.newaxis])
-        den[den==0.0] = 1 # Set to 1
-        return np.real(num/
-                       den)
-    
-    def cpsd_phase(self,cpsd):
-        return np.angle(cpsd)
-    
-    def cpsd_from_coh_phs(self,asd,coh,phs):
-        return np.exp(phs*1j)*np.sqrt(coh*asd[:,:,np.newaxis]*asd[:,np.newaxis,:])
-    
-    def cpsd_autospectra(self,cpsd):
-        return np.einsum('ijj->ij',cpsd)
-    
-    def match_coherence_phase(self,cpsd_original,cpsd_to_match):
-        coh = self.cpsd_coherence(cpsd_to_match)
-        phs = self.cpsd_phase(cpsd_to_match)
-        asd = self.cpsd_autospectra(cpsd_original)
-        return self.cpsd_from_coh_phs(asd,coh,phs)
+    This shows the structure of a control law class.  The environment passes
+    the four metadata objects; environment_type declares, through its default,
+    that the class is for the random vibration environment; and rcond, which
+    has a type hint and a default, is shown as a parameter in the control law
+    selection dialog.
+    """
+
+    def __init__(self,
+                 environment_metadata,
+                 hardware_metadata,
+                 sysid_metadata,
+                 sysid_data,
+                 environment_type: EnvironmentType = EnvironmentType.RANDOM,
+                 rcond: float = 1e-15,
+                 ):
+        super().__init__(environment_type, environment_metadata, hardware_metadata,
+                         sysid_metadata, sysid_data)
+        self.rcond = rcond
+        self.modified_specification = None
+        # If the control law is created after a system identification, use it right away
+        if sysid_data.sysid_response_cpsd is not None:
+            self.system_id_update(sysid_data)
+
+    def system_id_update(self, sysid_data):
+        # Store the new system identification data in self.sysid_data
+        super().system_id_update(sysid_data)
+        # Only compute the modified specification when the system identification changes
+        self.modified_specification = match_coherence_phase(
+            self.specification, sysid_data.sysid_response_cpsd)
+
+    def control(self, control_data: RandomControlData) -> np.ndarray:
+        # Invert the transfer function using the pseudoinverse
+        tf_pinv = np.linalg.pinv(control_data.transfer_function, self.rcond)
+        # Return the least squares solution for the new output CPSD
+        return tf_pinv @ self.modified_specification @ tf_pinv.conjugate().transpose(0,2,1)
 
 
 # ---------------------------------------------------------------------------
@@ -550,7 +524,7 @@ def _describe_object(obj):
 # ---------------------------------------------------------------------------
 
 
-class SandboxUI(AbstractControlLawUI):
+class SandboxUI(AbstractInteractiveControlUI):
     """
     UI for interactively selecting or authoring a random-vibration control law.
 
@@ -605,13 +579,17 @@ self.output = tf_pinv @ specification @ tf_pinv.conjugate().transpose(0, 2, 1)
         send_parameters_queue,
         window,
         parent_ui_class,
-        data_acquisition_parameters,
-        environment_parameters,
+        hardware_metadata,
+        environment_metadata,
     ):
-        super().__init__(process_name, send_parameters_queue, window, parent_ui_class)
-
-        self.data_acquisition_parameters = data_acquisition_parameters
-        self.environment_parameters = environment_parameters
+        super().__init__(
+            process_name,
+            send_parameters_queue,
+            window,
+            parent_ui_class,
+            hardware_metadata,
+            environment_metadata,
+        )
 
         self.available_symbols = {}
 
@@ -745,7 +723,7 @@ self.output = tf_pinv @ specification @ tf_pinv.conjugate().transpose(0, 2, 1)
         self.symbol_details.setPlainText(_describe_object(obj))
 
     def _refresh_symbol_list(self):
-        env = self.environment_parameters
+        env = self.environment_metadata
 
         self.available_symbols = {
             "np": np,
@@ -832,24 +810,16 @@ self.output = tf_pinv @ specification @ tf_pinv.conjugate().transpose(0, 2, 1)
 
         self.status_text.setPlainText("\n".join(status_lines))
 
-    def update_ui_sysid(
-        self,
-        sysid_frf,
-        sysid_response_noise,
-        sysid_reference_noise,
-        sysid_response_cpsd,
-        sysid_reference_cpsd,
-        multiple_coherence,
-    ):
+    def update_ui_sysid(self, sysid_data):
 
         self._control_symbols_initialized = False
 
-        self.runtime_symbols["transfer_function"] = sysid_frf
-        self.runtime_symbols["noise_response_cpsd"] = sysid_response_noise
-        self.runtime_symbols["noise_reference_cpsd"] = sysid_reference_noise
-        self.runtime_symbols["sysid_response_cpsd"] = sysid_response_cpsd
-        self.runtime_symbols["sysid_reference_cpsd"] = sysid_reference_cpsd
-        self.runtime_symbols["multiple_coherence"] = multiple_coherence
+        self.runtime_symbols["transfer_function"] = sysid_data.sysid_frf
+        self.runtime_symbols["noise_response_cpsd"] = sysid_data.sysid_response_noise
+        self.runtime_symbols["noise_reference_cpsd"] = sysid_data.sysid_reference_noise
+        self.runtime_symbols["sysid_response_cpsd"] = sysid_data.sysid_response_cpsd
+        self.runtime_symbols["sysid_reference_cpsd"] = sysid_data.sysid_reference_cpsd
+        self.runtime_symbols["multiple_coherence"] = sysid_data.sysid_coherence
         self._refresh_symbol_list()
 
         self.status_text.setPlainText(
@@ -862,7 +832,7 @@ self.output = tf_pinv @ specification @ tf_pinv.conjugate().transpose(0, 2, 1)
 # ---------------------------------------------------------------------------
 
 
-class SandboxInteractiveControl(AbstractControlLawComputation):
+class SandboxInteractiveControl(AbstractInteractiveControlClass):
     """
     Interactive computation object for selecting built-in random-vibration control
     laws or executing custom code.
@@ -873,39 +843,37 @@ class SandboxInteractiveControl(AbstractControlLawComputation):
 
     def __init__(
         self,
-        environment_name: str,
+        environment_metadata,
+        hardware_metadata,
+        sysid_metadata,
+        sysid_data,
         gui_update_queue: VerboseMessageQueue,
-        specification: np.ndarray,
-        warning_levels: np.ndarray,
-        abort_levels: np.ndarray,
-        extra_parameters: str,
-        transfer_function: np.ndarray = None,
-        noise_response_cpsd: np.ndarray = None,
-        noise_reference_cpsd: np.ndarray = None,
-        sysid_response_cpsd: np.ndarray = None,
-        sysid_reference_cpsd: np.ndarray = None,
-        multiple_coherence: np.ndarray = None,
-        frames=None,
-        total_frames=None,
-        last_response_cpsd: np.ndarray = None,
-        last_output_cpsd: np.ndarray = None,
+        environment_type: EnvironmentType = EnvironmentType.RANDOM,
     ):
-        super().__init__(environment_name, gui_update_queue)
+        super().__init__(
+            environment_type,
+            environment_metadata,
+            hardware_metadata,
+            sysid_metadata,
+            sysid_data,
+            gui_update_queue,
+        )
 
-        # Runtime data/state
-        self.specification = specification
-        self.warning_levels = warning_levels
-        self.abort_levels = abort_levels
-        self.transfer_function = transfer_function
-        self.noise_response_cpsd = noise_response_cpsd
-        self.noise_reference_cpsd = noise_reference_cpsd
-        self.sysid_response_cpsd = sysid_response_cpsd
-        self.sysid_reference_cpsd = sysid_reference_cpsd
-        self.multiple_coherence = multiple_coherence
-        self.frames = frames
-        self.total_frames = total_frames
-        self.last_response_cpsd = last_response_cpsd
-        self.last_output_cpsd = last_output_cpsd
+        # Runtime data/state.  The specification, warning levels, and abort
+        # levels are properties of the base class read from the environment
+        # metadata.
+        self.transfer_function = None
+        self.noise_response_cpsd = None
+        self.noise_reference_cpsd = None
+        self.sysid_response_cpsd = None
+        self.sysid_reference_cpsd = None
+        self.multiple_coherence = None
+        self.frames = None
+        self.total_frames = None
+        self.last_response_cpsd = None
+        self.last_output_cpsd = None
+        if sysid_data.sysid_frf is not None:
+            self.system_id_update(sysid_data)
 
         # Interactive parameters
         self.mode = "pseudoinverse_control"
@@ -915,50 +883,28 @@ class SandboxInteractiveControl(AbstractControlLawComputation):
         self.output = None
         self.last_error = ""
 
-    def system_id_update(
-        self,
-        transfer_function: np.ndarray = None,
-        noise_response_cpsd: np.ndarray = None,
-        noise_reference_cpsd: np.ndarray = None,
-        sysid_response_cpsd: np.ndarray = None,
-        sysid_reference_cpsd: np.ndarray = None,
-        multiple_coherence: np.ndarray = None,
-        frames=None,
-        total_frames=None,
-    ):
-        self.transfer_function = transfer_function
-        self.noise_response_cpsd = noise_response_cpsd
-        self.noise_reference_cpsd = noise_reference_cpsd
-        self.sysid_response_cpsd = sysid_response_cpsd
-        self.sysid_reference_cpsd = sysid_reference_cpsd
-        self.multiple_coherence = multiple_coherence
-        self.frames = frames
-        self.total_frames = total_frames
+    def system_id_update(self, sysid_data):
+        super().system_id_update(sysid_data)
+        self.transfer_function = sysid_data.sysid_frf
+        self.noise_response_cpsd = sysid_data.sysid_response_noise
+        self.noise_reference_cpsd = sysid_data.sysid_reference_noise
+        self.sysid_response_cpsd = sysid_data.sysid_response_cpsd
+        self.sysid_reference_cpsd = sysid_data.sysid_reference_cpsd
+        self.multiple_coherence = sysid_data.sysid_coherence
 
     def update_parameters(self, parameters=dict):
         self.mode = parameters.get("mode", self.mode)
         self.custom_code = parameters.get("custom_code", self.custom_code)
 
-    def control(
-        self,
-        transfer_function: np.ndarray = None,
-        multiple_coherence: np.ndarray = None,
-        frames=None,
-        total_frames=None,
-        last_response_cpsd: np.ndarray = None,
-        last_output_cpsd: np.ndarray = None,
-    ) -> np.ndarray:
-        if transfer_function is not None:
-            self.transfer_function = transfer_function
-        if multiple_coherence is not None:
-            self.multiple_coherence = multiple_coherence
-        if frames is not None:
-            self.frames = frames
-        if total_frames is not None:
-            self.total_frames = total_frames
-
-        self.last_response_cpsd = last_response_cpsd
-        self.last_output_cpsd = last_output_cpsd
+    def control(self, control_data: RandomControlData) -> np.ndarray:
+        if control_data.transfer_function is not None:
+            self.transfer_function = control_data.transfer_function
+        if control_data.coherence is not None:
+            self.multiple_coherence = control_data.coherence
+        self.frames = control_data.frames
+        self.total_frames = control_data.total_frames
+        self.last_response_cpsd = control_data.last_response_cpsd
+        self.last_output_cpsd = control_data.last_output_cpsd
 
         previous_output = None if self.output is None else np.array(self.output, copy=True)
 
@@ -1112,12 +1058,7 @@ class SandboxInteractiveControl(AbstractControlLawComputation):
     def collect_results(self):
         rms_input_level = None
         if self.output is not None:
-            df = 1.0
-            try:
-                df = getattr(self, "df", df)
-            except Exception:
-                pass
-            rms_input_level = rms_csd(self.output, df)
+            rms_input_level = rms_csd(self.output, self.frequency_spacing)
 
         return {
             "mode": self.mode,

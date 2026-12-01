@@ -31,10 +31,9 @@ import scipy.signal as sig
 from rattlesnake.control_laws.control_law_utilities import (
     ControlLawType,
     ControlParameters,
+    get_control_law_environment_type,
+    get_control_law_type,
     load_control_module,
-)
-from rattlesnake.control_laws.abstract_interactive_control_law import (
-    AbstractControlLawComputation,
 )
 from rattlesnake.environment.abstract_sysid_environment import SysIdEnvironmentMetadata
 from rattlesnake.environment.environment_utilities import (
@@ -424,19 +423,22 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
                 f"{self.control_script_data.control_object} is a generator; generator "
                 "control laws are no longer supported. Use a function or class instead."
             )
-        if inspect.isclass(function) and issubclass(
-            function, AbstractControlLawComputation
-        ):
-            actual_type = ControlLawType.INTERACTIVE_CLASS
-        elif inspect.isclass(function):
-            actual_type = ControlLawType.CLASS
-        else:
-            if not callable(function):
+        if not callable(function):
+            raise RattlesnakeError(
+                f"{self.environment_name} control function "
+                f"{self.control_script_data.control_object} is not callable"
+            )
+        actual_type = get_control_law_type(function)
+        if actual_type != ControlLawType.FUNCTION:
+            declared_type = get_control_law_environment_type(function)
+            if declared_type != CONTROL_TYPE:
                 raise RattlesnakeError(
-                    f"{self.environment_name} control function "
-                    f"{self.control_script_data.control_object} is not callable"
+                    f"{self.environment_name} control law class "
+                    f"{self.control_script_data.control_object} is declared for "
+                    f"{declared_type}, not {CONTROL_TYPE}.  Control law classes must "
+                    "derive from AbstractControlClass and give their __init__ an "
+                    f"environment_type argument defaulting to {CONTROL_TYPE}."
                 )
-            actual_type = ControlLawType.FUNCTION
 
         if actual_type != ControlLawType(self.control_script_data.control_type):
             raise RattlesnakeError(
@@ -937,14 +939,7 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
                     f"Control law {control_object} is a generator; generator control "
                     "laws are no longer supported. Use a function or class instead."
                 )
-            if inspect.isclass(function) and issubclass(
-                function, AbstractControlLawComputation
-            ):
-                control_type = ControlLawType.INTERACTIVE_CLASS
-            elif inspect.isclass(function):
-                control_type = ControlLawType.CLASS
-            else:
-                control_type = ControlLawType.FUNCTION
+            control_type = get_control_law_type(function)
         else:
             control_type = None
 

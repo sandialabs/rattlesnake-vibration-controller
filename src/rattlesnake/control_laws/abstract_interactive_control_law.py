@@ -68,9 +68,23 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from enum import Enum
+from typing import TYPE_CHECKING
+
+from rattlesnake.control_laws.abstract_control_law import AbstractControlClass
+from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.utilities import GlobalCommands
+
+if TYPE_CHECKING:
+    from rattlesnake.environment.abstract_sysid_environment import SysIdEnvironmentMetadata
+    from rattlesnake.hardware.abstract_hardware import HardwareMetadata
+    from rattlesnake.process.abstract_sysid_data_analysis import (
+        SysIdDataPackage,
+        SysIdMetadata,
+    )
 
 
 class ControlLawCommands(Enum):
@@ -83,7 +97,11 @@ class ControlLawUICommands(Enum):
 
 
 class AbstractControlLawUI(ABC):
-    """A user interface to allow users to create interactive control laws"""
+    """A user interface to allow users to create interactive control laws
+
+    Used by the transient and SDS environments.  Random vibration
+    control laws use AbstractInteractiveControlUI instead.
+    """
 
     @abstractmethod
     def __init__(self, process_name, send_parameters_queue, window, parent_ui_class):
@@ -189,7 +207,11 @@ class AbstractControlLawUI(ABC):
 
 class AbstractControlLawComputation(ABC):
     """Computation process for the interactive control law that runs on the environment
-    data analysis process"""
+    data analysis process
+
+    Used by the transient and SDS environments.  Random vibration
+    control laws use AbstractInteractiveControlClass instead.
+    """
 
     @abstractmethod
     def __init__(self, environment_name, gui_update_queue):
@@ -290,3 +312,205 @@ class AbstractControlLawComputation(ABC):
         func, args = command
         function = self._command_map[func]
         return function(*args)
+
+
+# region Random vibration interactive control laws
+class AbstractInteractiveControlUI(AbstractControlLawUI):
+    """User interface for an interactive control law
+
+    The environment user interface creates this when the environment is
+    initialized, placing it in its own window.
+    """
+
+    @abstractmethod
+    def __init__(
+        self,
+        process_name,
+        send_parameters_queue,
+        window,
+        parent_ui_class,
+        hardware_metadata: HardwareMetadata,
+        environment_metadata: SysIdEnvironmentMetadata,
+    ):
+        """Initializes the interactive control law user interface
+
+        Parameters
+        ----------
+        process_name : str
+            The process name associated with this user interface.
+        send_parameters_queue : VerboseMessageQueue
+            Queue into which parameters defined by the UI are put to be used by
+            the environment process.
+        window : QDialog
+            The dialog window that the user interface is placed in.
+        parent_ui_class : RandomVibrationUI
+            The user interface object for the environment that created this
+            control law.
+        hardware_metadata : HardwareMetadata
+            Metadata defining the hardware, including the channel table.
+        environment_metadata : SysIdEnvironmentMetadata
+            Metadata defining the environment, including the selected control
+            law and its parameters in control_script_data.
+        """
+        self.send_parameters_queue = send_parameters_queue
+        self.process_name = process_name
+        self.window = window
+        self.parent_ui_class = parent_ui_class
+        self.hardware_metadata = hardware_metadata
+        self.environment_metadata = environment_metadata
+
+    def initialize_parameters(
+        self,
+        hardware_metadata: HardwareMetadata,
+        environment_metadata: SysIdEnvironmentMetadata,
+    ):
+        """Stores new metadata when the environment is initialized again
+
+        Called instead of creating a new user interface when the environment
+        is initialized again with the same control law.  Override this to
+        update the user interface, calling super().initialize_parameters first.
+
+        Parameters
+        ----------
+        hardware_metadata : HardwareMetadata
+            Metadata defining the hardware.
+        environment_metadata : SysIdEnvironmentMetadata
+            Metadata defining the environment.
+        """
+        self.hardware_metadata = hardware_metadata
+        self.environment_metadata = environment_metadata
+
+    @abstractmethod
+    def update_ui_sysid(self, sysid_data: SysIdDataPackage):  # pylint: disable=arguments-differ
+        """Updates the user interface with system identification results
+
+        Parameters
+        ----------
+        sysid_data : SysIdDataPackage
+            The latest system identification results.
+        """
+
+
+class AbstractInteractiveControlClass(AbstractControlClass):
+    """Base class for control laws with their own user interface
+
+    The control law runs on the environment's data analysis process and
+    communicates with its user interface (returned by get_ui_class) through
+    the environment's queues.  The user interface sends parameters, which
+    arrive in update_parameters, and commands, which run the functions
+    registered with map_command.  The control law sends results back to the
+    user interface with send_results.
+    """
+
+    @abstractmethod
+    def __init__(
+        self,
+        environment_type: EnvironmentType,
+        environment_metadata: SysIdEnvironmentMetadata,
+        hardware_metadata: HardwareMetadata,
+        sysid_metadata: SysIdMetadata,
+        sysid_data: SysIdDataPackage,
+        gui_update_queue,
+    ):
+        """Stores the objects describing the test and the queue to the user interface
+
+        Subclasses must define __init__ with environment_type as an argument
+        whose default is the environment the control law is written for.
+
+        Parameters
+        ----------
+        environment_type : EnvironmentType
+            The environment the control law is written for.
+        environment_metadata : SysIdEnvironmentMetadata
+            Metadata defining the environment.
+        hardware_metadata : HardwareMetadata
+            Metadata defining the hardware.
+        sysid_metadata : SysIdMetadata
+            Metadata defining the system identification.
+        sysid_data : SysIdDataPackage
+            Results of the system identification.
+        gui_update_queue : mp.Queue
+            Queue used to send results to the user interface.
+        """
+        super().__init__(
+            environment_type,
+            environment_metadata,
+            hardware_metadata,
+            sysid_metadata,
+            sysid_data,
+        )
+        self.gui_update_queue = gui_update_queue
+        self._command_map = {}
+
+    @staticmethod
+    @abstractmethod
+    def get_ui_class() -> type[AbstractInteractiveControlUI]:
+        """Returns the user interface class for this control law"""
+
+    @abstractmethod
+    def update_parameters(self, parameters):
+        """Updates the control law with parameters sent from the user interface
+
+        Parameters
+        ----------
+        parameters :
+            Whatever the user interface's collect_parameters returned.
+        """
+
+    @abstractmethod
+    def collect_results(self) -> dict:
+        """Collects results to send to the user interface
+
+        Returns
+        -------
+        dict
+            Results passed to the user interface's update_ui_control.
+        """
+
+    def send_results(self):
+        """Sends the results from collect_results to the user interface"""
+        self.gui_update_queue.put(
+            (
+                self.environment_name,
+                (
+                    ControlLawUICommands.INTERACTIVE_CONTROL_UPDATE,
+                    self.collect_results(),
+                ),
+            )
+        )
+
+    @property
+    def command_map(self) -> dict:
+        """Commands from the user interface mapped to the functions they run"""
+        return self._command_map
+
+    def map_command(self, key, function):
+        """Registers a function to run when the user interface sends a command
+
+        Parameters
+        ----------
+        key :
+            The command sent by the user interface's run_callback.
+        function :
+            The function to run, called with the arguments sent with the command.
+        """
+        self._command_map[key] = function
+
+    def send_command(self, command: tuple):
+        """Runs a command sent from the user interface
+
+        Parameters
+        ----------
+        command : tuple
+            The command and a tuple of its arguments.
+
+        Returns
+        -------
+        Any
+            The return value of the registered function.
+        """
+        func, args = command
+        return self._command_map[func](*args)
+
+
+# endregion

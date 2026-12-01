@@ -11,10 +11,7 @@ from qtpy.QtCore import Qt, QTimer
 from qtpy.QtGui import QColor
 
 from rattlesnake.engine import RattlesnakeController
-from rattlesnake.control_laws.abstract_interactive_control_law import (
-    AbstractControlLawComputation,
-    ControlLawUICommands,
-)
+from rattlesnake.control_laws.abstract_interactive_control_law import ControlLawUICommands
 from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.environment.random_vibration_sys_id_environment import (
     DEFAULT_CONTROL_FUNCTION,
@@ -55,7 +52,7 @@ from rattlesnake.utilities import (
 
 CONTROL_TYPE = EnvironmentType.RANDOM
 MAXIMUM_NAME_LENGTH = 50
-# Arguments the environment passes to every control law function or class
+# Arguments the environment passes to every control law function
 CONTROL_LAW_ARGUMENTS = (
     "specification",
     "warning_levels",
@@ -519,7 +516,7 @@ class RandomVibrationUI(SysIdEnvironmentUI):
                     control_script=DEFAULT_CONTROL_SCRIPT,
                     control_object=DEFAULT_CONTROL_FUNCTION,
                     control_type=ControlLawType.FUNCTION,
-                    control_parameters={"extra_parameters": ""},
+                    control_parameters={},
                 )
             )
 
@@ -858,8 +855,8 @@ class RandomVibrationUI(SysIdEnvironmentUI):
         """Opens the control law dialog and stores the selection if accepted"""
         result, control_parameters = ControlModuleDialog.select_control_law(
             CONTROL_LAW_ARGUMENTS,
+            CONTROL_TYPE,
             self.control_parameters,
-            interactive_base_class=AbstractControlLawComputation,
             parent=self.definition_widget,
         )
         if result:
@@ -1793,7 +1790,7 @@ class RandomVibrationUI(SysIdEnvironmentUI):
                     window.update_plot(self.sysid_data.sysid_response_cpsd)
             case RandomVibrationDataAnalysisUICommands.INTERACTIVE_CONTROL_SYSID_UPDATE:
                 if self.interactive_control_law_widget is not None:
-                    self.interactive_control_law_widget.update_ui_sysid(*data)
+                    self.interactive_control_law_widget.update_ui_sysid(data)
             case ControlLawUICommands.INTERACTIVE_CONTROL_UPDATE:
                 if self.interactive_control_law_widget is not None:
                     self.interactive_control_law_widget.update_ui_control(data)

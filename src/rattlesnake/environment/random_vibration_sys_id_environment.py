@@ -302,6 +302,11 @@ class RandomVibrationEnvironment(SysIdEnvironment):
     # region StateSync
     def initialize_hardware(self, hardware_metadata):
         super().initialize_hardware(hardware_metadata)
+        # Control law classes on the data analysis process receive the hardware metadata
+        self.queue_container.data_analysis_command_queue.put(
+            self.environment_name,
+            (GlobalCommands.INITIALIZE_HARDWARE, hardware_metadata),
+        )
 
         self.set_ready()
 

@@ -890,6 +890,7 @@ class SysIDAnalysisProcess(AbstractMessageProcess):
         self, self.map_command(
             GlobalCommands.INITIALIZE_ENVIRONMENT, self.initialize_environment
         )
+        self.map_command(GlobalCommands.INITIALIZE_HARDWARE, self.initialize_hardware)
         self.map_command(
             SysIdDataAnalysisCommands.INITIALIZE_PARAMETERS,
             self.initialize_sysid_parameters,
@@ -918,11 +919,22 @@ class SysIDAnalysisProcess(AbstractMessageProcess):
         self.sysid_data = SysIdDataPackage()
         self.startup = True
         self.environment_metadata = None
+        self.hardware_metadata = None
 
     def ping_alive(self):
         self._ping_alive_event.set()
 
     # region State Sync
+    def initialize_hardware(self, hardware_metadata: HardwareMetadata):
+        """Stores the hardware metadata, for environments that forward it
+
+        Parameters
+        ----------
+        hardware_metadata : HardwareMetadata
+            Metadata defining the hardware, including the channel table.
+        """
+        self.hardware_metadata = hardware_metadata
+
     def initialize_environment(self, data):
         """
         Parameters

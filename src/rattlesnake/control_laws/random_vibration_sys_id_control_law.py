@@ -12,6 +12,12 @@ rattlesnake/examples/control_laws/control_laws.py.
 
 import numpy as np
 
+from rattlesnake.control_laws.abstract_control_law import (
+    AbstractControlClass,
+    RandomControlData,
+)
+from rattlesnake.environment.environment_utilities import EnvironmentType
+
 def cpsd_coherence(cpsd):
     num = np.abs(cpsd)**2
     den = (cpsd[:,np.newaxis,np.arange(cpsd.shape[1]),np.arange(cpsd.shape[2])]*
@@ -391,72 +397,36 @@ def buzz_control(specification, # Specifications
     # Return the least squares solution for the new output CPSD
     return tf_pinv@modified_spec@tf_pinv.conjugate().transpose(0,2,1)
 
-class buzz_control_class:
-    def __init__(self,
-                 specification : np.ndarray, # Specifications
-                 warning_levels  : np.ndarray, # Warning levels
-                 abort_levels  : np.ndarray, # Abort Levels
-                 extra_parameters : str, # Extra parameters for the control law
-                 transfer_function : np.ndarray = None,  # Transfer Functions
-                 noise_response_cpsd : np.ndarray = None,  # Noise levels and correlation 
-                 noise_reference_cpsd : np.ndarray = None, # from the system identification
-                 sysid_response_cpsd : np.ndarray = None,  # Response levels and correlation
-                 sysid_reference_cpsd : np.ndarray = None, # from the system identification
-                 multiple_coherence : np.ndarray = None, # Coherence from the system identification
-                 frames = None, # Number of frames in the CPSD and FRF matrices
-                 total_frames = None, # Total frames that could be in the CPSD and FRF matrices
-                 last_response_cpsd : np.ndarray = None, # Last Control Response for Error Correction
-                 last_output_cpsd : np.ndarray = None, # Last Control Excitation for Drive-based control
-                 ):
-        # Store the specification to the class
-        if sysid_response_cpsd is None: # If it's the first time through we won't have a buzz test yet
-            self.specification = specification
-        else: # Otherwise we can compute the modified spec right away
-            self.specification = self.match_coherence_phase(specification, sysid_response_cpsd)
-            
-    def system_id_update(self,
-                         transfer_function : np.ndarray = None,  # Transfer Functions
-                         noise_response_cpsd : np.ndarray = None,  # Noise levels and correlation 
-                         noise_reference_cpsd : np.ndarray = None, # from the system identification
-                         sysid_response_cpsd : np.ndarray = None,  # Response levels and correlation
-                         sysid_reference_cpsd : np.ndarray = None, # from the system identification
-                         multiple_coherence : np.ndarray = None, # Coherence from the system identification
-                         frames = None, # Number of frames in the CPSD and FRF matrices
-                         total_frames = None, # Total frames that could be in the CPSD and FRF matrices
-                         ):
-        # Update the specification with the buzz_cpsd
-        self.specification = self.match_coherence_phase(self.specification,sysid_response_cpsd)
+class buzz_control_class(AbstractControlClass):
+    """Pseudoinverse control to a specification modified to match the buzz test
 
-    def control(self,
-                transfer_function : np.ndarray = None,  # Transfer Functions
-                multiple_coherence : np.ndarray = None, # Coherence from the system identification
-                frames = None, # Number of frames in the CPSD and FRF matrices
-                total_frames = None, # Total frames that could be in the CPSD and FRF matrices
-                last_response_cpsd : np.ndarray = None, # Last Control Response for Error Correction
-                last_output_cpsd : np.ndarray = None) -> np.ndarray:
+    The specification's autospectra are kept, while its coherence and phase
+    are replaced by those measured in the system identification.
+    """
+
+    def __init__(self,
+                 environment_metadata,
+                 hardware_metadata,
+                 sysid_metadata,
+                 sysid_data,
+                 environment_type: EnvironmentType = EnvironmentType.RANDOM,
+                 rcond: float = 1e-15,
+                 ):
+        super().__init__(environment_type, environment_metadata, hardware_metadata,
+                         sysid_metadata, sysid_data)
+        self.rcond = rcond
+        self.modified_specification = None
+        # If the control law is created after a system identification, use it right away
+        if sysid_data.sysid_response_cpsd is not None:
+            self.system_id_update(sysid_data)
+
+    def system_id_update(self, sysid_data):
+        super().system_id_update(sysid_data)
+        # Update the specification with the buzz CPSD
+        self.modified_specification = match_coherence_phase(
+            self.specification, sysid_data.sysid_response_cpsd)
+
+    def control(self, control_data: RandomControlData) -> np.ndarray:
         # Perform the control
-        tf_pinv = np.linalg.pinv(transfer_function)
-        return tf_pinv @ self.specification @ tf_pinv.conjugate().transpose(0,2,1)
-        
-    def cpsd_coherence(self,cpsd):
-        num = np.abs(cpsd)**2
-        den = (cpsd[:,np.newaxis,np.arange(cpsd.shape[1]),np.arange(cpsd.shape[2])]*
-               cpsd[:,np.arange(cpsd.shape[1]),np.arange(cpsd.shape[2]),np.newaxis])
-        den[den==0.0] = 1 # Set to 1
-        return np.real(num/
-                       den)
-    
-    def cpsd_phase(self,cpsd):
-        return np.angle(cpsd)
-    
-    def cpsd_from_coh_phs(self,asd,coh,phs):
-        return np.exp(phs*1j)*np.sqrt(coh*asd[:,:,np.newaxis]*asd[:,np.newaxis,:])
-    
-    def cpsd_autospectra(self,cpsd):
-        return np.einsum('ijj->ij',cpsd)
-    
-    def match_coherence_phase(self,cpsd_original,cpsd_to_match):
-        coh = self.cpsd_coherence(cpsd_to_match)
-        phs = self.cpsd_phase(cpsd_to_match)
-        asd = self.cpsd_autospectra(cpsd_original)
-        return self.cpsd_from_coh_phs(asd,coh,phs)
+        tf_pinv = np.linalg.pinv(control_data.transfer_function, self.rcond)
+        return tf_pinv @ self.modified_specification @ tf_pinv.conjugate().transpose(0,2,1)

@@ -22,6 +22,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
+import inspect
 import multiprocessing as mp
 import time
 from enum import Enum
@@ -34,8 +35,17 @@ from rattlesnake.process.abstract_sysid_data_analysis import (
     SysIdDataAnalysisCommands,
     SysIdMetadata,
 )
-from rattlesnake.control_laws.control_law_utilities import ControlLawType, load_control_module
-from rattlesnake.control_laws.abstract_interactive_control_law import ControlLawCommands
+from rattlesnake.control_laws.abstract_control_law import RandomControlData
+from rattlesnake.control_laws.abstract_interactive_control_law import (
+    AbstractInteractiveControlClass,
+    ControlLawCommands,
+)
+from rattlesnake.control_laws.control_law_utilities import (
+    ControlLawType,
+    get_control_law_environment_type,
+    load_control_module,
+)
+from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.utilities import (
     GlobalCommands,
     VerboseMessageQueue,
@@ -45,6 +55,8 @@ from rattlesnake.utilities import (
     rms_time,
 )
 from rattlesnake.user_interface.ui_utilities import UICommands
+
+CONTROL_TYPE = EnvironmentType.RANDOM
 
 
 # region Commands
@@ -157,67 +169,14 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
         # Load in the control script
         module = load_control_module(self.environment_metadata.control_script_data.control_script)
         # Pull out the function from the loaded module
-        if self.environment_metadata.control_script_data.control_type == ControlLawType.CLASS:  # Class
-            control_frf = (
-                self.control_frf
-                if self.environment_metadata.update_tf_during_control
-                else self.sysid_data.sysid_frf
-            )
-            control_coherence = (
-                self.control_coherence
-                if self.environment_metadata.update_tf_during_control
-                else self.sysid_data.sysid_coherence
-            )
-            self.control_function = getattr(
-                module, self.environment_metadata.control_script_data.control_object
-            )(
-                self.environment_metadata.specification_cpsd_matrix,  # Specifications
-                self.environment_metadata.specification_warning_matrix,  # Warning levels
-                self.environment_metadata.specification_abort_matrix,  # Abort Levels
-                self.environment_metadata.control_script_data.control_parameters,  # Extra parameters for the control law
-                control_frf,  # Transfer Functions
-                self.sysid_data.sysid_response_noise,  # Noise levels and correlation
-                self.sysid_data.sysid_reference_noise,  # from the system identification
-                self.sysid_data.sysid_response_cpsd,  # Response levels and correlation
-                self.sysid_data.sysid_reference_cpsd,  # from the system identification
-                control_coherence,  # Coherence from the system identification
-                self.frames,  # Number of frames in the CPSD
-                self.environment_metadata.frames_in_cpsd,  # Total number of frames
-                self.last_response_cpsd,  # Last Control Response for Error Correction
-                self.last_drive_cpsd,  # Last Control Excitation for Drive-based control
-            )
-        elif self.environment_metadata.control_script_data.control_type == ControlLawType.INTERACTIVE_CLASS:  # Interactive
-            control_frf = (
-                self.control_frf
-                if self.environment_metadata.update_tf_during_control
-                else self.sysid_data.sysid_frf
-            )
-            control_coherence = (
-                self.control_coherence
-                if self.environment_metadata.update_tf_during_control
-                else self.sysid_data.sysid_coherence
-            )
+        if self.environment_metadata.control_script_data.control_type in (
+            ControlLawType.CLASS,
+            ControlLawType.INTERACTIVE_CLASS,
+        ):
             control_class = getattr(
                 module, self.environment_metadata.control_script_data.control_object
             )
-            self.control_function = control_class(
-                self.environment_name,
-                self.gui_update_queue,
-                self.environment_metadata.specification_cpsd_matrix,  # Specifications
-                self.environment_metadata.specification_warning_matrix,  # Warning levels
-                self.environment_metadata.specification_abort_matrix,  # Abort Levels
-                self.environment_metadata.control_script_data.control_parameters,  # Extra parameters for the control law
-                control_frf,  # Transfer Functions
-                self.sysid_data.sysid_response_noise,  # Noise levels and correlation
-                self.sysid_data.sysid_reference_noise,  # from the system identification
-                self.sysid_data.sysid_response_cpsd,  # Response levels and correlation
-                self.sysid_data.sysid_reference_cpsd,  # from the system identification
-                control_coherence,  # Coherence from the system identification
-                self.frames,  # Number of frames in the CPSD
-                self.environment_metadata.frames_in_cpsd,  # Total number of frames
-                self.last_response_cpsd,  # Last Control Response for Error Correction
-                self.last_drive_cpsd,  # Last Control Excitation for Drive-based control
-            )
+            self.control_function = self.create_control_class(control_class)
             self.last_interactive_parameters = None
             self.has_sent_interactive_control_transfer_function_results = False
         elif self.environment_metadata.control_script_data.control_type == ControlLawType.FUNCTION:  # Function
@@ -229,6 +188,78 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                 f"Invalid type {self.environment_metadata.control_script_data.control_type}. "
                 "How did you get here?!"
             )
+
+    def create_control_class(self, control_class):
+        """Creates a class-based control law from the environment's metadata
+
+        Parameters
+        ----------
+        control_class : type
+            A subclass of AbstractControlClass, or of
+            AbstractInteractiveControlClass for interactive control laws.
+
+        Returns
+        -------
+        AbstractControlClass
+            The control law object.
+        """
+        declared_type = get_control_law_environment_type(control_class)
+        if declared_type != CONTROL_TYPE:
+            raise ValueError(
+                f"Control law class {control_class.__name__} is declared for "
+                f"{declared_type}, not {CONTROL_TYPE}.  Control law classes must derive "
+                "from AbstractControlClass and give their __init__ an environment_type "
+                f"argument defaulting to {CONTROL_TYPE}."
+            )
+        if self.hardware_metadata is None:
+            raise ValueError(
+                "Hardware metadata has not been received; cannot create the control law class"
+            )
+        arguments = {
+            "environment_metadata": self.environment_metadata,
+            "hardware_metadata": self.hardware_metadata,
+            "sysid_metadata": self.parameters,
+            "sysid_data": self.sysid_data,
+        }
+        if issubclass(control_class, AbstractInteractiveControlClass):
+            arguments["gui_update_queue"] = self.gui_update_queue
+        # Only pass saved parameters the class still accepts, so a profile saved
+        # with an older version of the control law can still be loaded
+        signature_parameters = inspect.signature(control_class).parameters
+        accepts_any_keyword = any(
+            parameter.kind == inspect.Parameter.VAR_KEYWORD
+            for parameter in signature_parameters.values()
+        )
+        for name, value in (
+            self.environment_metadata.control_script_data.control_parameters or {}
+        ).items():
+            if name in arguments:
+                continue
+            if accepts_any_keyword or name in signature_parameters:
+                arguments[name] = value
+            else:
+                self.log(
+                    f"Ignoring control parameter {name}, which "
+                    f"{control_class.__name__} does not accept"
+                )
+        return control_class(**arguments)
+
+    def get_control_data(self) -> RandomControlData:
+        """Collects the data passed to a class-based control law during control"""
+        if self.environment_metadata.update_tf_during_control:
+            transfer_function = self.control_frf
+            coherence = self.control_coherence
+        else:
+            transfer_function = self.sysid_data.sysid_frf
+            coherence = self.sysid_data.sysid_coherence
+        return RandomControlData(
+            transfer_function=transfer_function,
+            coherence=coherence,
+            frames=self.frames,
+            total_frames=self.environment_metadata.frames_in_cpsd,
+            last_response_cpsd=self.last_response_cpsd,
+            last_output_cpsd=self.last_drive_cpsd,
+        )
 
     # endregion
 
@@ -245,30 +276,14 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                 self.environment_metadata.control_script_data.control_type == ControlLawType.CLASS
                 or not self.has_sent_interactive_control_transfer_function_results
             ):
-                self.control_function.system_id_update(
-                    self.sysid_data.sysid_frf,  # Transfer Functions
-                    self.sysid_data.sysid_response_noise,  # Noise levels and correlation
-                    self.sysid_data.sysid_reference_noise,  # from the system identification
-                    self.sysid_data.sysid_response_cpsd,  # Response levels and correlation
-                    self.sysid_data.sysid_reference_cpsd,  # from the system identification
-                    self.sysid_data.sysid_coherence,  # Coherence from the system identification
-                    self.parameters.sysid_averages,  # Number of frames in the CPSD
-                    self.parameters.sysid_averages,  # Total number of frames
-                )
+                self.control_function.system_id_update(self.sysid_data)
                 if self.environment_metadata.control_script_data.control_type == ControlLawType.INTERACTIVE_CLASS:
                     self.gui_update_queue.put(
                         (
                             self.environment_name,
                             (
                                 RandomVibrationDataAnalysisUICommands.INTERACTIVE_CONTROL_SYSID_UPDATE,
-                                (
-                                    self.sysid_data.sysid_frf,  # Transfer Functions
-                                    self.sysid_data.sysid_response_noise,  # Noise levels and correlation
-                                    self.sysid_data.sysid_reference_noise,  # from the system identification
-                                    self.sysid_data.sysid_response_cpsd,  # Response levels and correlation
-                                    self.sysid_data.sysid_reference_cpsd,  # from the system identification
-                                    self.sysid_data.sysid_coherence,  # Coherence from the system id
-                                ),
+                                self.sysid_data,
                             ),
                         )
                     )
@@ -278,12 +293,12 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                 or self.last_interactive_parameters is not None
             ):
                 output_cpsd = self.control_function.control(
-                    self.sysid_data.sysid_frf,  # Transfer Functions
-                    self.sysid_data.sysid_coherence,  # Coherence from the system identification
-                    self.parameters.sysid_averages,  # Number of frames in the CPSD
-                    self.parameters.sysid_averages,  # Total number of frames
-                    None,
-                    None,
+                    RandomControlData(
+                        transfer_function=self.sysid_data.sysid_frf,
+                        coherence=self.sysid_data.sysid_coherence,
+                        frames=self.parameters.sysid_averages,
+                        total_frames=self.parameters.sysid_averages,
+                    )
                 )
             else:
                 self.log(
@@ -490,14 +505,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                 ControlLawType.CLASS,
                 ControlLawType.INTERACTIVE_CLASS,
             ]:  # Class or interactive class
-                output_cpsd = self.control_function.control(
-                    control_frf,  # Transfer Functions
-                    control_coherence,  # Coherence
-                    self.frames,  # Number of frames in the CPSD
-                    self.environment_metadata.frames_in_cpsd,  # Total number of frames
-                    self.last_response_cpsd,  # Last Control Response for Error Correction
-                    self.last_drive_cpsd,  # Last Control Excitation for Drive-based control
-                )
+                output_cpsd = self.control_function.control(self.get_control_data())
             elif self.environment_metadata.control_script_data.control_type == ControlLawType.FUNCTION:  # Function
                 output_cpsd = self.control_function(
                     self.environment_metadata.specification_cpsd_matrix,  # Specifications

@@ -34,19 +34,24 @@ from typing import Any, Iterable, Literal, get_args, get_origin
 
 from qtpy import QtGui, QtWidgets, uic
 
+from rattlesnake.control_laws.abstract_control_law import (
+    CONTROL_CLASS_ARGUMENTS,
+    ENVIRONMENT_TYPE_ARGUMENT,
+    AbstractControlClass,
+)
 from rattlesnake.control_laws.control_law_utilities import (
     ControlLawType,
     ControlParameters,
+    get_control_law_environment_type,
+    get_control_law_type,
     load_control_module,
 )
+from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.user_interface.ui_utilities import ScientificDoubleSpinBox
 from rattlesnake.utilities import DIRECTORY
 
-# Arguments supplied by the environment at runtime that are never shown as parameters
-RUNTIME_ARGUMENTS = frozenset({"self", "environment_name", "gui_update_queue"})
-
-# Key used for the free-text parameters of control laws that declare no typed extras
-LEGACY_PARAMETERS_KEY = "extra_parameters"
+# Extra argument the environment passes to interactive control law classes
+INTERACTIVE_CLASS_ARGUMENTS = frozenset({"gui_update_queue"})
 
 
 # region Control law discovery
@@ -86,7 +91,7 @@ def _extra_arguments(parameters, required_arguments) -> list[ControlLawArgument]
     """
     extra_arguments = []
     for name, parameter in parameters.items():
-        if name in required_arguments or name in RUNTIME_ARGUMENTS:
+        if name in required_arguments:
             continue
         if parameter.kind in (
             inspect.Parameter.POSITIONAL_OR_KEYWORD,
@@ -109,17 +114,39 @@ def _extra_arguments(parameters, required_arguments) -> list[ControlLawArgument]
     return extra_arguments
 
 
-def control_law_type(obj, interactive_base_class=None) -> ControlLawType:
-    """Determines what kind of control law an object is"""
-    if inspect.isclass(obj):
-        if interactive_base_class is not None and issubclass(obj, interactive_base_class):
-            return ControlLawType.INTERACTIVE_CLASS
-        return ControlLawType.CLASS
-    return ControlLawType.FUNCTION
+def _control_law_parameters(obj, function_arguments, environment_type):
+    """Returns the signature parameters and required arguments of a possible control law
+
+    Returns None if obj cannot be used as a control law for environment_type.
+    """
+    if inspect.isfunction(obj) and not inspect.isgeneratorfunction(obj):
+        parameters = inspect.signature(obj).parameters
+        required_arguments = set(function_arguments)
+    elif (
+        inspect.isclass(obj)
+        and issubclass(obj, AbstractControlClass)
+        and not inspect.isabstract(obj)
+    ):
+        declared_type = get_control_law_environment_type(obj)
+        if declared_type is None:
+            return None
+        if environment_type is not None and declared_type != environment_type:
+            return None
+        parameters = inspect.signature(obj).parameters
+        required_arguments = set(CONTROL_CLASS_ARGUMENTS) | {ENVIRONMENT_TYPE_ARGUMENT}
+        if get_control_law_type(obj) == ControlLawType.INTERACTIVE_CLASS:
+            required_arguments |= INTERACTIVE_CLASS_ARGUMENTS
+    else:
+        return None
+    if not required_arguments.issubset(parameters):
+        return None
+    return parameters, required_arguments
 
 
 def find_control_laws(
-    module, required_arguments: Iterable[str], interactive_base_class=None
+    module,
+    function_arguments: Iterable[str],
+    environment_type: EnvironmentType | None = None,
 ) -> list[ControlLawDefinition]:
     """Finds the functions and classes in a module that can be used as control laws
 
@@ -127,46 +154,37 @@ def find_control_laws(
     ----------
     module : module
         The loaded Python module to search.
-    required_arguments : Iterable[str]
-        Arguments that the environment passes to every control law.  A function
-        or class __init__ must accept all of them to be considered valid.
-    interactive_base_class : type, optional
-        Base class marking a class-based control law as interactive.
+    function_arguments : Iterable[str]
+        Arguments the environment passes to every control law function.  A
+        function must accept all of them to be listed.
+    environment_type : EnvironmentType, optional
+        Only list control law classes declared for this environment.  If
+        None, classes for any environment are listed.
 
     Returns
     -------
     list[ControlLawDefinition]
         The valid control laws, in the order inspect.getmembers returns them.
+
+    Notes
+    -----
+    Classes are listed if they derive from AbstractControlClass, are not
+    abstract, accept the arguments the environment passes, and declare their
+    environment with the default value of an environment_type argument.
     """
-    required_arguments = set(required_arguments)
     control_laws = []
     for name, obj in inspect.getmembers(module):
-        if inspect.isfunction(obj) and not inspect.isgeneratorfunction(obj):
-            parameters = inspect.signature(obj).parameters
-        elif inspect.isclass(obj):
-            if not callable(getattr(obj, "control", None)):
-                continue
-            if not callable(getattr(obj, "system_id_update", None)):
-                continue
-            try:
-                parameters = {
-                    k: v
-                    for cls in obj.mro()
-                    for k, v in inspect.signature(cls.__init__).parameters.items()
-                }
-            except (TypeError, ValueError):
-                continue
-        else:
+        found = _control_law_parameters(obj, function_arguments, environment_type)
+        if found is None:
             continue
-        if not required_arguments.issubset(parameters):
-            continue
+        parameters, required_arguments = found
         extra_arguments = _extra_arguments(parameters, required_arguments)
         if extra_arguments is None:
             continue
         control_laws.append(
             ControlLawDefinition(
                 name,
-                control_law_type(obj, interactive_base_class),
+                get_control_law_type(obj),
                 extra_arguments,
                 inspect.getdoc(obj) or "",
             )
@@ -177,8 +195,8 @@ def find_control_laws(
 def default_control_parameters(
     control_script: str,
     control_object: str | None,
-    required_arguments: Iterable[str],
-    interactive_base_class=None,
+    function_arguments: Iterable[str],
+    environment_type: EnvironmentType | None = None,
 ) -> ControlParameters:
     """Builds ControlParameters for a control law using its default argument values
 
@@ -191,10 +209,10 @@ def default_control_parameters(
     control_object : str or None
         Name of the control law to use.  If None, or not found in the script,
         the first valid control law is used.
-    required_arguments : Iterable[str]
-        Arguments every control law for the environment must accept.
-    interactive_base_class : type, optional
-        Base class marking a class-based control law as interactive.
+    function_arguments : Iterable[str]
+        Arguments every control law function for the environment must accept.
+    environment_type : EnvironmentType, optional
+        Only consider control law classes declared for this environment.
 
     Returns
     -------
@@ -208,21 +226,18 @@ def default_control_parameters(
         If the script contains no valid control laws.
     """
     control_laws = find_control_laws(
-        load_control_module(control_script), required_arguments, interactive_base_class
+        load_control_module(control_script), function_arguments, environment_type
     )
     if not control_laws:
         raise ValueError(f"No valid control laws found in {control_script}")
     control_law = next(
         (law for law in control_laws if law.name == control_object), control_laws[0]
     )
-    if control_law.extra_arguments:
-        parameters = {
-            argument.name: argument.default
-            for argument in control_law.extra_arguments
-            if argument.default is not inspect.Parameter.empty
-        }
-    else:
-        parameters = {LEGACY_PARAMETERS_KEY: ""}
+    parameters = {
+        argument.name: argument.default
+        for argument in control_law.extra_arguments
+        if argument.default is not inspect.Parameter.empty
+    }
     return ControlParameters(control_script, control_law.name, control_law.control_type, parameters)
 
 
@@ -309,23 +324,24 @@ class ControlModuleDialog(QtWidgets.QDialog):
 
     @staticmethod
     def select_control_law(
-        required_arguments: Iterable[str],
+        function_arguments: Iterable[str],
+        environment_type: EnvironmentType,
         current_control_parameters: ControlParameters | None = None,
-        interactive_base_class: type | None = None,
         parent: QtWidgets.QWidget | None = None,
     ) -> tuple[bool, ControlParameters | None]:
         """Brings up the control law dialog box
 
         Parameters
         ----------
-        required_arguments : Iterable[str]
-            Arguments the environment passes to every control law.  Only
-            functions and classes accepting all of them are listed, and they
-            are not shown as parameters.
+        function_arguments : Iterable[str]
+            Arguments the environment passes to every control law function.
+            Only functions accepting all of them are listed, and these
+            arguments are not shown as parameters.
+        environment_type : EnvironmentType
+            The environment the control law is for.  Only control law classes
+            declared for this environment are listed.
         current_control_parameters : ControlParameters, optional
             The current selection, used to fill the dialog when it opens.
-        interactive_base_class : type, optional
-            Base class marking a class-based control law as interactive.
         parent : QWidget, optional
             A parent widget to the dialog box.
 
@@ -338,7 +354,7 @@ class ControlModuleDialog(QtWidgets.QDialog):
             control law is selected.
         """
         dialog = ControlModuleDialog(
-            parent, required_arguments, current_control_parameters, interactive_base_class
+            parent, function_arguments, environment_type, current_control_parameters
         )
         result = dialog.exec_() == QtWidgets.QDialog.Accepted
         return result, dialog.control_parameters()
@@ -346,9 +362,9 @@ class ControlModuleDialog(QtWidgets.QDialog):
     def __init__(
         self,
         parent: QtWidgets.QWidget | None,
-        required_arguments: Iterable[str],
+        function_arguments: Iterable[str],
+        environment_type: EnvironmentType,
         current_control_parameters: ControlParameters | None = None,
-        interactive_base_class: type | None = None,
     ):
         """Creates the dialog from the control law selector UI file
 
@@ -361,8 +377,8 @@ class ControlModuleDialog(QtWidgets.QDialog):
         uic.loadUi(control_law_selector_ui_path, self)
         self.setWindowTitle("Control Law Selector")
 
-        self.required_arguments = frozenset(required_arguments)
-        self.interactive_base_class = interactive_base_class
+        self.function_arguments = frozenset(function_arguments)
+        self.environment_type = environment_type
         self.control_script: str | None = None
         self.control_laws: list[ControlLawDefinition] = []
         self.parameter_widgets: dict[str, QtWidgets.QWidget] = {}
@@ -416,8 +432,8 @@ class ControlModuleDialog(QtWidgets.QDialog):
         try:
             control_laws = find_control_laws(
                 load_control_module(control_script),
-                self.required_arguments,
-                self.interactive_base_class,
+                self.function_arguments,
+                self.environment_type,
             )
         except Exception as error:  # pylint: disable=broad-exception-caught
             QtWidgets.QMessageBox.critical(
@@ -428,9 +444,14 @@ class ControlModuleDialog(QtWidgets.QDialog):
             QtWidgets.QMessageBox.critical(
                 self,
                 "No control laws found",
-                f"{control_script} does not contain any function or class accepting "
-                f"the arguments this environment requires:\n\n"
-                f"{', '.join(sorted(self.required_arguments))}",
+                f"{control_script} does not contain a control law for the "
+                f"{self.environment_type.name.title()} environment.\n\n"
+                f"Functions must accept these arguments:\n"
+                f"{', '.join(sorted(self.function_arguments))}\n\n"
+                f"Classes must derive from AbstractControlClass, accept "
+                f"{', '.join(sorted(CONTROL_CLASS_ARGUMENTS))}, and declare "
+                f"environment_type: EnvironmentType = "
+                f"EnvironmentType.{self.environment_type.name} in their __init__.",
             )
             return False
 
@@ -477,13 +498,6 @@ class ControlModuleDialog(QtWidgets.QDialog):
                 widget = create_widget_for_type(argument.annotation, argument.default)
                 layout.addRow(f"{argument.name}:", widget)
                 self.parameter_widgets[argument.name] = widget
-            if not control_law.extra_arguments:
-                # Control laws without typed extra arguments parse free text themselves
-                widget = QtWidgets.QTextEdit()
-                widget.setAcceptRichText(False)
-                widget.setPlaceholderText("Extra parameters passed to the control law as text")
-                layout.addRow(widget)
-                self.parameter_widgets[LEGACY_PARAMETERS_KEY] = widget
         self.update_ok_button()
 
     def set_parameter_values(self, values: dict | None):
@@ -492,7 +506,9 @@ class ControlModuleDialog(QtWidgets.QDialog):
         for name, value in (values or {}).items():
             widget = self.parameter_widgets.get(name)
             if widget is None:
-                problems.append(f"{name}: not a parameter of this control law")
+                # Older profiles store an empty "extra_parameters" entry; there is nothing to restore
+                if value not in ("", None):
+                    problems.append(f"{name}: not a parameter of this control law")
                 continue
             try:
                 set_widget_value(widget, value)

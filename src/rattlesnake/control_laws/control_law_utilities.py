@@ -22,9 +22,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
 import importlib
+import inspect
 import os
 from enum import Enum
 
+from rattlesnake.control_laws.abstract_control_law import ENVIRONMENT_TYPE_ARGUMENT
+from rattlesnake.control_laws.abstract_interactive_control_law import (
+    AbstractControlLawComputation,
+    AbstractInteractiveControlClass,
+)
+from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.utilities import load_python_module
 
 
@@ -77,6 +84,59 @@ class ControlParameters:
                 self.control_parameters = None
         else:
             self.control_parameters = control_parameters
+
+
+def get_control_law_type(control_law) -> ControlLawType:
+    """Determines what kind of control law an object is
+
+    Classes deriving from AbstractInteractiveControlClass, or from the
+    AbstractControlLawComputation class used by the transient and SDS
+    environments, are interactive.  Other classes are class-based control laws
+    and anything else is treated as a function.
+
+    Parameters
+    ----------
+    control_law : function or class
+        The control law found in a control script.
+
+    Returns
+    -------
+    ControlLawType
+        The kind of control law.
+    """
+    if inspect.isclass(control_law):
+        if issubclass(
+            control_law, (AbstractInteractiveControlClass, AbstractControlLawComputation)
+        ):
+            return ControlLawType.INTERACTIVE_CLASS
+        return ControlLawType.CLASS
+    return ControlLawType.FUNCTION
+
+
+def get_control_law_environment_type(control_class) -> EnvironmentType | None:
+    """Returns the environment a control law class declares it is written for
+
+    A control law class declares its environment with the default value of the
+    environment_type argument of its __init__.
+
+    Parameters
+    ----------
+    control_class : type
+        A control law class.
+
+    Returns
+    -------
+    EnvironmentType or None
+        The declared environment, or None if the class does not declare one
+        (for example, a class written for the old control law interface).
+    """
+    try:
+        parameter = inspect.signature(control_class).parameters.get(ENVIRONMENT_TYPE_ARGUMENT)
+    except (TypeError, ValueError):
+        return None
+    if parameter is None or not isinstance(parameter.default, EnvironmentType):
+        return None
+    return parameter.default
 
 
 def load_control_module(control_script):
