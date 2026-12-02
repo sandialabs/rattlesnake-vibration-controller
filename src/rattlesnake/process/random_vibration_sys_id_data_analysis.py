@@ -22,6 +22,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
+import copy
 import multiprocessing as mp
 import time
 from enum import Enum
@@ -32,6 +33,7 @@ import netCDF4 as nc4
 from rattlesnake.process.abstract_sysid_data_analysis import (
     SysIDAnalysisProcess,
     SysIdDataAnalysisCommands,
+    SysIdDataPackage,
     SysIdMetadata,
 )
 from rattlesnake.control_laws.abstract_interactive_control_law import ControlLawCommands
@@ -167,61 +169,27 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
             # Define the control function as the generator's send function
             self.control_function = generator_function.send
         elif self.environment_metadata.control_python_function_type == 2:  # Class
-            control_frf = (
-                self.control_frf
-                if self.environment_metadata.update_tf_during_control
-                else self.sysid_data.sysid_frf
-            )
-            control_coherence = (
-                self.control_coherence
-                if self.environment_metadata.update_tf_during_control
-                else self.sysid_data.sysid_coherence
-            )
             self.control_function = getattr(
                 module, self.environment_metadata.control_python_function
             )(
-                self.environment_metadata.specification_cpsd_matrix,  # Specifications
-                self.environment_metadata.specification_warning_matrix,  # Warning levels
-                self.environment_metadata.specification_abort_matrix,  # Abort Levels
-                self.environment_metadata.control_python_function_parameters,  # Extra parameters for the control law
-                control_frf,  # Transfer Functions
-                self.sysid_data.sysid_response_noise,  # Noise levels and correlation
-                self.sysid_data.sysid_reference_noise,  # from the system identification
-                self.sysid_data.sysid_response_cpsd,  # Response levels and correlation
-                self.sysid_data.sysid_reference_cpsd,  # from the system identification
-                control_coherence,  # Coherence from the system identification
+                self.environment_metadata,  # Environment metadata (specification, limits, etc.)
+                self.parameters,  # System identification metadata
+                self._control_sysid_data(),  # System identification data
                 self.frames,  # Number of frames in the CPSD
                 self.environment_metadata.frames_in_cpsd,  # Total number of frames
                 self.last_response_cpsd,  # Last Control Response for Error Correction
                 self.last_drive_cpsd,  # Last Control Excitation for Drive-based control
             )
         elif self.environment_metadata.control_python_function_type == 3:  # Interactive
-            control_frf = (
-                self.control_frf
-                if self.environment_metadata.update_tf_during_control
-                else self.sysid_data.sysid_frf
-            )
-            control_coherence = (
-                self.control_coherence
-                if self.environment_metadata.update_tf_during_control
-                else self.sysid_data.sysid_coherence
-            )
             control_class = getattr(
                 module, self.environment_metadata.control_python_function
             )
             self.control_function = control_class(
                 self.environment_name,
                 self.gui_update_queue,
-                self.environment_metadata.specification_cpsd_matrix,  # Specifications
-                self.environment_metadata.specification_warning_matrix,  # Warning levels
-                self.environment_metadata.specification_abort_matrix,  # Abort Levels
-                self.environment_metadata.control_python_function_parameters,  # Extra parameters for the control law
-                control_frf,  # Transfer Functions
-                self.sysid_data.sysid_response_noise,  # Noise levels and correlation
-                self.sysid_data.sysid_reference_noise,  # from the system identification
-                self.sysid_data.sysid_response_cpsd,  # Response levels and correlation
-                self.sysid_data.sysid_reference_cpsd,  # from the system identification
-                control_coherence,  # Coherence from the system identification
+                self.environment_metadata,  # Environment metadata (specification, limits, etc.)
+                self.parameters,  # System identification metadata
+                self._control_sysid_data(),  # System identification data
                 self.frames,  # Number of frames in the CPSD
                 self.environment_metadata.frames_in_cpsd,  # Total number of frames
                 self.last_response_cpsd,  # Last Control Response for Error Correction
@@ -233,6 +201,20 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
             self.control_function = getattr(
                 module, self.environment_metadata.control_python_function
             )
+
+    def _control_sysid_data(self) -> SysIdDataPackage:
+        """Returns the system identification data to hand to a control class.
+
+        If the transfer function is updated during control, the most recent
+        control transfer function and coherence replace the ones from the
+        system identification.
+        """
+        if not self.environment_metadata.update_tf_during_control:
+            return self.sysid_data
+        sysid_data = copy.copy(self.sysid_data)
+        sysid_data.sysid_frf = self.control_frf
+        sysid_data.sysid_coherence = self.control_coherence
+        return sysid_data
 
     # endregion
 

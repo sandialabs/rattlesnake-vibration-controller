@@ -22,64 +22,72 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
+
 import numpy as np
+
+if TYPE_CHECKING:  # Avoid circular imports; the environment imports control_laws
+    from rattlesnake.environment.random_vibration_sys_id_environment import (
+        RandomVibrationMetadata,
+    )
+    from rattlesnake.process.abstract_sysid_data_analysis import (
+        SysIdDataPackage,
+        SysIdMetadata,
+    )
 
 
 class AbstractControlClass(ABC):
-    """Abstract class to define a random vibration control law"""
+    """Abstract class to define a random vibration control law.
 
-    @abstractmethod
+    The control law is constructed from the environment metadata (and
+    optionally the system identification metadata and data package).  The
+    specification, limits, and extra parameters are read from the metadata,
+    while the system identification and control data are stored on the
+    object as they are received.  All of these are exposed as read-only
+    properties so subclasses can access them inside "system_id_update" and
+    "control".
+    """
+
     def __init__(
         self,
-        specification: np.ndarray,  # The specification to control to
-        warning_levels: np.ndarray,  # Warning threshold levels
-        abort_levels: np.ndarray,  # Abort levels
-        extra_control_parameters: str,  # Extra parameters specified by the controller
-        transfer_function: np.ndarray = None,  # Transfer Functions
-        buzz_cpsd: np.ndarray = None,  # Buzz test in case cross terms are to be computed
-        last_response_cpsd: np.ndarray = None,  # Last Response for Error Correction
-        last_output_cpsd: np.ndarray = None,  # Last output for Drive-based control
+        environment_metadata: RandomVibrationMetadata,
+        sysid_metadata: SysIdMetadata = None,
+        sysid_data: SysIdDataPackage = None,
+        frames: int = None,
+        total_frames: int = None,
+        last_response_cpsd: np.ndarray = None,
+        last_output_cpsd: np.ndarray = None,
     ):
         """
         Initializes the control law
 
         Note that to facilitate the updating of the control law while the test
         is running, the init function will take all control data.  If control
-        is not running, these will be Nones.
+        is not running, the data arguments will be None.
 
         Parameters
         ----------
-        specification : np.ndarray
-            A complex 3d numpy ndarray with dimensions frequency lines x control
-            channels x control channels representing the specification defined
-            by a CPSD matrix
-        warning_levels : np.ndarray
-            A real 2D numpy ndarray with dimensions frequency lines x control
-            channels representing ASD levels at which the system is approaching
-            abort.  Control law authors may wish to use this threshold to make
-            changes in their control law.
-        abort_levels : np.ndarray
-            A real 2D numpy ndarray with dimensions frequency lines x control
-            channels representing ASD levels at which the system will abort.
-            Control law authors may wish to use this threshold to make
-            changes in their control law to prevent producing a signal that
-            would force the system to abort.
-        extra_control_parameters : str
-            A string containing any extra parameters that might need to be
-            passed to the control law.  This should be parsed by the __init__
-            function.
-        transfer_function : np.ndarray, optional
-            A complex 3d numpy ndarray with dimensions frequency lines x control
-            channels x excitation sources representing the FRF matrix measured
-            by the system identification process between drive voltages and
-            control response. Will only be passed if the control is switched
-            mid-run.  The default is None.
-        buzz_cpsd : np.ndarray, optional
-            A complex 3d numpy ndarray with dimensions frequency lines x control
-            channels x control channels representing the CPSD matrix measured
-            by the system identification process.  Will only be passed if the
-            control is switched mid-run.  The default is None.
+        environment_metadata : RandomVibrationMetadata
+            The metadata defining the random vibration environment.  The
+            specification, warning and abort levels, and extra control
+            parameters are read from this object.
+        sysid_metadata : SysIdMetadata, optional
+            The metadata defining the system identification.  If not given,
+            the "sysid_metadata" attribute of the environment metadata is
+            used.  The default is None.
+        sysid_data : SysIdDataPackage, optional
+            The data from the system identification.  If it contains a
+            transfer function, "system_id_update" is called with its data
+            during initialization.  The default is None.
+        frames : int, optional
+            The number of measurement frames used to compute the current
+            system identification estimates.  The default is None.
+        total_frames : int, optional
+            The number of frames specified to be used in the system
+            identification estimate.  The default is None.
         last_response_cpsd : np.ndarray, optional
             A complex 3d numpy ndarray with dimensions frequency lines x control
             channels x control channels representing the last CPSD matrix of
@@ -91,53 +99,231 @@ class AbstractControlClass(ABC):
             drive outputs.  Will only be passed if the
             control is switched mid-run.  The default is None.
         """
+        self._environment_metadata_ = environment_metadata
+        self._sysid_metadata_ = (
+            sysid_metadata
+            if sysid_metadata is not None
+            else getattr(environment_metadata, "sysid_metadata", None)
+        )
 
-    @abstractmethod
+        # System identification data
+        self._transfer_function_ = None
+        self._noise_response_cpsd_ = None
+        self._noise_reference_cpsd_ = None
+        self._sysid_response_cpsd_ = None
+        self._sysid_reference_cpsd_ = None
+        self._multiple_coherence_ = None
+        self._frames_ = frames
+        self._total_frames_ = total_frames
+
+        # Control data
+        self._last_response_cpsd_ = last_response_cpsd
+        self._last_output_cpsd_ = last_output_cpsd
+
+        if sysid_data is not None and sysid_data.sysid_frf is not None:
+            self.system_id_update(
+                sysid_data.sysid_frf,
+                sysid_data.sysid_response_noise,
+                sysid_data.sysid_reference_noise,
+                sysid_data.sysid_response_cpsd,
+                sysid_data.sysid_reference_cpsd,
+                sysid_data.sysid_coherence,
+                frames,
+                total_frames,
+            )
+
+    # region Metadata properties
+    @property
+    def environment_metadata(self) -> RandomVibrationMetadata:
+        """The metadata defining the random vibration environment"""
+        return self._environment_metadata_
+
+    @property
+    def sysid_metadata(self) -> SysIdMetadata:
+        """The metadata defining the system identification"""
+        return self._sysid_metadata_
+
+    @property
+    def specification(self) -> np.ndarray:
+        """Specification CPSD matrix (frequency lines x control channels x control
+        channels)"""
+        return self._environment_metadata_.specification_cpsd_matrix
+
+    @property
+    def warning_levels(self) -> np.ndarray:
+        """Warning levels (2 x frequency lines x control channels) where the [0]
+        index is the upper limit and the [1] index is the lower limit"""
+        return self._environment_metadata_.specification_warning_matrix
+
+    @property
+    def abort_levels(self) -> np.ndarray:
+        """Abort levels (2 x frequency lines x control channels) where the [0]
+        index is the upper limit and the [1] index is the lower limit"""
+        return self._environment_metadata_.specification_abort_matrix
+
+    @property
+    def extra_parameters(self) -> str:
+        """Extra parameters string to be parsed by the control law"""
+        return self._environment_metadata_.control_python_function_parameters
+
+    @property
+    def frequencies(self) -> np.ndarray:
+        """Frequency lines of the specification"""
+        return self._environment_metadata_.specification_frequency_lines
+
+    # endregion
+
+    # region System identification properties
+    @property
+    def transfer_function(self) -> np.ndarray:
+        """Transfer function (frequency lines x control channels x excitation
+        sources) between drive voltages and control responses"""
+        return self._transfer_function_
+
+    @property
+    def noise_response_cpsd(self) -> np.ndarray:
+        """Control channel CPSD (frequency lines x control channels x control
+        channels) measured during the noise floor check"""
+        return self._noise_response_cpsd_
+
+    @property
+    def noise_reference_cpsd(self) -> np.ndarray:
+        """Excitation channel CPSD (frequency lines x excitation channels x
+        excitation channels) measured during the noise floor check"""
+        return self._noise_reference_cpsd_
+
+    @property
+    def sysid_response_cpsd(self) -> np.ndarray:
+        """Control channel CPSD (frequency lines x control channels x control
+        channels) measured during the system identification (buzz CPSD)"""
+        return self._sysid_response_cpsd_
+
+    @property
+    def sysid_reference_cpsd(self) -> np.ndarray:
+        """Excitation channel CPSD (frequency lines x excitation channels x
+        excitation channels) measured during the system identification"""
+        return self._sysid_reference_cpsd_
+
+    @property
+    def multiple_coherence(self) -> np.ndarray:
+        """Multiple coherence (frequency lines x control channels) between the
+        control responses and the excitation signals"""
+        return self._multiple_coherence_
+
+    @property
+    def frames(self) -> int:
+        """Number of measurement frames used in the current estimates"""
+        return self._frames_
+
+    @property
+    def total_frames(self) -> int:
+        """Number of frames that will be used in the full estimates"""
+        return self._total_frames_
+
+    # endregion
+
+    # region Control properties
+    @property
+    def last_response_cpsd(self) -> np.ndarray:
+        """Last measured control channel CPSD (frequency lines x control channels
+        x control channels), or None if control has not yet run"""
+        return self._last_response_cpsd_
+
+    @property
+    def last_output_cpsd(self) -> np.ndarray:
+        """Last drive output CPSD (frequency lines x drive channels x drive
+        channels), or None if control has not yet run"""
+        return self._last_output_cpsd_
+
+    # endregion
+
     def system_id_update(
         self,
-        transfer_function: np.ndarray,  # The transfer function from the system identification
-        buzz_cpsd: np.ndarray,  # The CPSD from the system identification
+        transfer_function: np.ndarray = None,
+        noise_response_cpsd: np.ndarray = None,
+        noise_reference_cpsd: np.ndarray = None,
+        sysid_response_cpsd: np.ndarray = None,
+        sysid_reference_cpsd: np.ndarray = None,
+        multiple_coherence: np.ndarray = None,
+        frames: int = None,
+        total_frames: int = None,
     ):
         """
-        Updates the control law with the data from the system identification
+        Updates the control law with the data from the system identification.
+
+        The base implementation stores the data to the object's properties.
+        Subclasses that override this method should call
+        "super().system_id_update(...)" so the properties stay current.
 
         Parameters
         ----------
-        transfer_function : np.ndarray
+        transfer_function : np.ndarray, optional
             A complex 3d numpy ndarray with dimensions frequency lines x control
             channels x excitation sources representing the FRF matrix measured
             by the system identification process between drive voltages and
-            control response
-        buzz_cpsd : np.ndarray
-            A complex 3d numpy ndarray with dimensions frequency lines x control
-            channels x control channels representing the CPSD matrix measured
-            by the system identification process
-
+            control response.
+        noise_response_cpsd : np.ndarray, optional
+            The control channel CPSD measured during the noise floor check.
+        noise_reference_cpsd : np.ndarray, optional
+            The excitation channel CPSD measured during the noise floor check.
+        sysid_response_cpsd : np.ndarray, optional
+            The control channel CPSD measured during the system identification.
+        sysid_reference_cpsd : np.ndarray, optional
+            The excitation channel CPSD measured during the system
+            identification.
+        multiple_coherence : np.ndarray, optional
+            The multiple coherence measured during the system identification.
+        frames : int, optional
+            The number of measurement frames acquired so far.
+        total_frames : int, optional
+            The total number of measurement frames that will be used to compute
+            the averaged CPSD and FRF arrays.
         """
+        self._transfer_function_ = transfer_function
+        self._noise_response_cpsd_ = noise_response_cpsd
+        self._noise_reference_cpsd_ = noise_reference_cpsd
+        self._sysid_response_cpsd_ = sysid_response_cpsd
+        self._sysid_reference_cpsd_ = sysid_reference_cpsd
+        self._multiple_coherence_ = multiple_coherence
+        self._frames_ = frames
+        self._total_frames_ = total_frames
 
     @abstractmethod
     def control(
         self,
-        transfer_function: np.ndarray,  # The last update of the transfer function
-        last_response_cpsd: np.ndarray = None,  # Last Response for Error Correction
-        last_output_cpsd: np.ndarray = None,  # Last output for Drive-based control
+        transfer_function: np.ndarray,
+        multiple_coherence: np.ndarray,
+        frames: int,
+        total_frames: int,
+        last_response_cpsd: np.ndarray = None,
+        last_output_cpsd: np.ndarray = None,
     ) -> np.ndarray:
         """
-        Perform the control operations
+        Perform the control operations.
+
+        The base implementation stores the data to the object's properties and
+        returns None.  Subclasses should call "super().control(...)" before
+        performing their own calculations so the properties stay current.
 
         Parameters
         ----------
         transfer_function : np.ndarray
             A complex 3d numpy ndarray with dimensions frequency lines x control
-            channels x excitation sources representing the FRF matrix measured
-            by the system identification process between drive voltages and
-            control response
-        last_response_cpsd : np.ndarray
+            channels x excitation sources representing the most recent FRF
+            matrix between drive voltages and control response.
+        multiple_coherence : np.ndarray
+            The most recent multiple coherence estimate.
+        frames : int
+            The number of measurement frames acquired so far.
+        total_frames : int
+            The total number of measurement frames that will be used to compute
+            the averaged CPSD and FRF arrays.
+        last_response_cpsd : np.ndarray, optional
             A complex 3d numpy ndarray with dimensions frequency lines x control
             channels x control channels representing the last CPSD matrix of
             control channel responses.  If no previous data exists (first time
             through control) it will be None.  The default is None.
-        last_output_cpsd : np.ndarray
+        last_output_cpsd : np.ndarray, optional
             A complex 3d numpy ndarray with dimensions frequency lines x drive
             channels x drive channels representing the last CPSD matrix of
             drive outputs.  If no previous data exists (first time
@@ -151,3 +337,9 @@ class AbstractControlClass(ABC):
             drive outputs that should be played to the shakers.  If None is
             returned instead, it will signal the software to shut down.
         """
+        self._transfer_function_ = transfer_function
+        self._multiple_coherence_ = multiple_coherence
+        self._frames_ = frames
+        self._total_frames_ = total_frames
+        self._last_response_cpsd_ = last_response_cpsd
+        self._last_output_cpsd_ = last_output_cpsd
