@@ -11,10 +11,10 @@ from rattlesnake.utilities import (
     DIRECTORY,
     GlobalCommands,
     db2scale,
-    load_control_module,
     rms_time,
     load_time_history,
 )
+from rattlesnake.control_laws.control_law_utilities import load_control_module
 from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.environment.transient_sys_id_environment import (
     DEFAULT_CONTROL_FUNCTION,

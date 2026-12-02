@@ -46,6 +46,7 @@ from rattlesnake.control_laws.control_law_utilities import (
     ControlLawType,
     ControlParameters,
     get_control_law_type,
+    load_control_module,
     parse_control_parameter_entries,
 )
 from rattlesnake.environment.environment_utilities import (
@@ -66,7 +67,6 @@ from rattlesnake.utilities import (
     RattlesnakeError,
     VerboseMessageQueue,
     db2scale,
-    load_control_module,
     worksheet_cell_str,
     _direction_map,
 )

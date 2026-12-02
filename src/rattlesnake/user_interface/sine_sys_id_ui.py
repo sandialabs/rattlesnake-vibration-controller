@@ -8,7 +8,8 @@ from qtpy import QtWidgets, uic
 from qtpy.QtCore import Qt
 from qtpy.QtGui import QColor  # pylint: disable=no-name-in-module
 
-from rattlesnake.utilities import DIRECTORY, load_control_module, db2scale
+from rattlesnake.utilities import DIRECTORY, db2scale
+from rattlesnake.control_laws.control_law_utilities import load_control_module
 from rattlesnake.engine import RattlesnakeController
 from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.environment.sine_sys_id_environment import (

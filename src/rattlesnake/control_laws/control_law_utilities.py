@@ -21,13 +21,15 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
+import importlib
 import inspect
+import os
 from enum import Enum
 
 from rattlesnake.control_laws.abstract_interactive_control_law import (
     AbstractControlLawComputation,
 )
-from rattlesnake.utilities import RattlesnakeError
+from rattlesnake.utilities import RattlesnakeError, load_python_module
 
 
 class ControlLawType(Enum):
@@ -36,6 +38,25 @@ class ControlLawType(Enum):
     FUNCTION = 0
     CLASS = 1
     INTERACTIVE_CLASS = 2
+
+
+def load_control_module(control_script):
+    """Loads the module containing a control law
+
+    Parameters
+    ----------
+    control_script : str
+        Either a path to a Python file or the dotted name of an importable
+        module (for example "rattlesnake.control_laws.random_vibration_sys_id_control_law").
+
+    Returns
+    -------
+    module
+        The loaded module.
+    """
+    if not control_script.endswith(".py") and not os.path.isfile(control_script):
+        return importlib.import_module(control_script)
+    return load_python_module(control_script)
 
 
 def get_control_law_type(control_law) -> ControlLawType:

@@ -20,6 +20,7 @@ from rattlesnake.control_laws.control_law_utilities import (
     ControlParameters,
     format_control_parameters,
     get_control_law_type,
+    load_control_module,
     parse_control_parameter_entries,
 )
 from rattlesnake.environment.environment_utilities import EnvironmentType
@@ -53,7 +54,6 @@ from rattlesnake.utilities import (
     _direction_map,
     DIRECTORY,
     RattlesnakeError,
-    load_control_module,
 )
 
 CONTROL_TYPE = EnvironmentType.RANDOM
