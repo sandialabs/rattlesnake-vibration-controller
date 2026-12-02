@@ -218,25 +218,10 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
         self.response_time_frames = []
         self.reference_time_frames = []
 
-    # Warn if this many time frames are waiting at once: the control law's
-    # time_data_update is not keeping up with the acquisition
-    TIME_DATA_BACKLOG_WARNING = 5
-
     def receive_time_data(self):
-        """Gives the time data received since the last pass to the control law
-
-        Classes get time_data_update called once per frame, in order.  For
-        functions the frames are kept until the next control call, which
-        receives them through the arguments in TIME_DATA_ARGUMENTS.
-        """
         if not self.control_uses_time_data:
             return
         frames = flush_queue(self.time_data_in_queue)
-        if len(frames) >= self.TIME_DATA_BACKLOG_WARNING:
-            self.log(
-                f"{len(frames)} time data frames were waiting; the control law's "
-                "time data handling may not be keeping up"
-            )
         for response_time_data, reference_time_data in frames:
             self.time_frame_number += 1
             if self._control_type == ControlLawType.FUNCTION:
