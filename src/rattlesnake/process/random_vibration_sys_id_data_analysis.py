@@ -251,12 +251,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                 or not self.has_sent_interactive_control_transfer_function_results
             ):
                 self.control_function.system_id_update(
-                    self.sysid_data.sysid_frf,  # Transfer Functions
-                    self.sysid_data.sysid_response_noise,  # Noise levels and correlation
-                    self.sysid_data.sysid_reference_noise,  # from the system identification
-                    self.sysid_data.sysid_response_cpsd,  # Response levels and correlation
-                    self.sysid_data.sysid_reference_cpsd,  # from the system identification
-                    self.sysid_data.sysid_coherence,  # Coherence from the system identification
+                    self.sysid_data,  # System identification data
                     self.parameters.sysid_averages,  # Number of frames in the CPSD
                     self.parameters.sysid_averages,  # Total number of frames
                 )

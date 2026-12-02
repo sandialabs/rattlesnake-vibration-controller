@@ -107,30 +107,20 @@ class AbstractControlClass(ABC):
         )
 
         # System identification data
-        self._transfer_function_ = None
-        self._noise_response_cpsd_ = None
-        self._noise_reference_cpsd_ = None
-        self._sysid_response_cpsd_ = None
-        self._sysid_reference_cpsd_ = None
-        self._multiple_coherence_ = None
+        self._sysid_data_ = None
         self._frames_ = frames
         self._total_frames_ = total_frames
 
-        # Control data
+        # Control data.  The transfer function and coherence are the latest
+        # estimates passed to "control"; until then the system identification
+        # values are used.
+        self._control_transfer_function_ = None
+        self._control_multiple_coherence_ = None
         self._last_response_cpsd_ = last_response_cpsd
         self._last_output_cpsd_ = last_output_cpsd
 
         if sysid_data is not None and sysid_data.sysid_frf is not None:
-            self.system_id_update(
-                sysid_data.sysid_frf,
-                sysid_data.sysid_response_noise,
-                sysid_data.sysid_reference_noise,
-                sysid_data.sysid_response_cpsd,
-                sysid_data.sysid_reference_cpsd,
-                sysid_data.sysid_coherence,
-                frames,
-                total_frames,
-            )
+            self.system_id_update(sysid_data, frames, total_frames)
 
     # region Metadata properties
     @property
@@ -174,41 +164,62 @@ class AbstractControlClass(ABC):
     # endregion
 
     # region System identification properties
+    def _sysid_attribute(self, name: str):
+        """Returns an attribute of the system identification data package, or
+        None if no system identification data has been received"""
+        if self._sysid_data_ is None:
+            return None
+        return getattr(self._sysid_data_, name)
+
+    @property
+    def sysid_data(self) -> SysIdDataPackage:
+        """The system identification data package, or None if no system
+        identification data has been received"""
+        return self._sysid_data_
+
     @property
     def transfer_function(self) -> np.ndarray:
         """Transfer function (frequency lines x control channels x excitation
-        sources) between drive voltages and control responses"""
-        return self._transfer_function_
+        sources) between drive voltages and control responses.  This is the
+        latest estimate passed to "control" if there is one, otherwise the
+        system identification estimate."""
+        if self._control_transfer_function_ is not None:
+            return self._control_transfer_function_
+        return self._sysid_attribute("sysid_frf")
 
     @property
     def noise_response_cpsd(self) -> np.ndarray:
         """Control channel CPSD (frequency lines x control channels x control
         channels) measured during the noise floor check"""
-        return self._noise_response_cpsd_
+        return self._sysid_attribute("sysid_response_noise")
 
     @property
     def noise_reference_cpsd(self) -> np.ndarray:
         """Excitation channel CPSD (frequency lines x excitation channels x
         excitation channels) measured during the noise floor check"""
-        return self._noise_reference_cpsd_
+        return self._sysid_attribute("sysid_reference_noise")
 
     @property
     def sysid_response_cpsd(self) -> np.ndarray:
         """Control channel CPSD (frequency lines x control channels x control
         channels) measured during the system identification (buzz CPSD)"""
-        return self._sysid_response_cpsd_
+        return self._sysid_attribute("sysid_response_cpsd")
 
     @property
     def sysid_reference_cpsd(self) -> np.ndarray:
         """Excitation channel CPSD (frequency lines x excitation channels x
         excitation channels) measured during the system identification"""
-        return self._sysid_reference_cpsd_
+        return self._sysid_attribute("sysid_reference_cpsd")
 
     @property
     def multiple_coherence(self) -> np.ndarray:
         """Multiple coherence (frequency lines x control channels) between the
-        control responses and the excitation signals"""
-        return self._multiple_coherence_
+        control responses and the excitation signals.  This is the latest
+        estimate passed to "control" if there is one, otherwise the system
+        identification estimate."""
+        if self._control_multiple_coherence_ is not None:
+            return self._control_multiple_coherence_
+        return self._sysid_attribute("sysid_coherence")
 
     @property
     def frames(self) -> int:
@@ -239,54 +250,38 @@ class AbstractControlClass(ABC):
 
     def system_id_update(
         self,
-        transfer_function: np.ndarray = None,
-        noise_response_cpsd: np.ndarray = None,
-        noise_reference_cpsd: np.ndarray = None,
-        sysid_response_cpsd: np.ndarray = None,
-        sysid_reference_cpsd: np.ndarray = None,
-        multiple_coherence: np.ndarray = None,
+        sysid_data: SysIdDataPackage,
         frames: int = None,
         total_frames: int = None,
     ):
         """
         Updates the control law with the data from the system identification.
 
-        The base implementation stores the data to the object's properties.
+        The base implementation stores the data package and frame counts so
+        they are available through the object's properties.  It also clears any
+        transfer function and coherence stored by "control", so the system
+        identification values are used until "control" is called again.
         Subclasses that override this method should call
         "super().system_id_update(...)" so the properties stay current.
 
         Parameters
         ----------
-        transfer_function : np.ndarray, optional
-            A complex 3d numpy ndarray with dimensions frequency lines x control
-            channels x excitation sources representing the FRF matrix measured
-            by the system identification process between drive voltages and
-            control response.
-        noise_response_cpsd : np.ndarray, optional
-            The control channel CPSD measured during the noise floor check.
-        noise_reference_cpsd : np.ndarray, optional
-            The excitation channel CPSD measured during the noise floor check.
-        sysid_response_cpsd : np.ndarray, optional
-            The control channel CPSD measured during the system identification.
-        sysid_reference_cpsd : np.ndarray, optional
-            The excitation channel CPSD measured during the system
-            identification.
-        multiple_coherence : np.ndarray, optional
-            The multiple coherence measured during the system identification.
+        sysid_data : SysIdDataPackage
+            The data from the system identification, containing the transfer
+            function, noise and system identification CPSDs, and multiple
+            coherence.  The package is stored by reference and not modified.
         frames : int, optional
-            The number of measurement frames acquired so far.
+            The number of measurement frames acquired so far.  If not given,
+            the "sysid_frames" attribute of the data package is used.
         total_frames : int, optional
             The total number of measurement frames that will be used to compute
             the averaged CPSD and FRF arrays.
         """
-        self._transfer_function_ = transfer_function
-        self._noise_response_cpsd_ = noise_response_cpsd
-        self._noise_reference_cpsd_ = noise_reference_cpsd
-        self._sysid_response_cpsd_ = sysid_response_cpsd
-        self._sysid_reference_cpsd_ = sysid_reference_cpsd
-        self._multiple_coherence_ = multiple_coherence
-        self._frames_ = frames
+        self._sysid_data_ = sysid_data
+        self._frames_ = frames if frames is not None else sysid_data.sysid_frames
         self._total_frames_ = total_frames
+        self._control_transfer_function_ = None
+        self._control_multiple_coherence_ = None
 
     @abstractmethod
     def control(
@@ -337,8 +332,8 @@ class AbstractControlClass(ABC):
             drive outputs that should be played to the shakers.  If None is
             returned instead, it will signal the software to shut down.
         """
-        self._transfer_function_ = transfer_function
-        self._multiple_coherence_ = multiple_coherence
+        self._control_transfer_function_ = transfer_function
+        self._control_multiple_coherence_ = multiple_coherence
         self._frames_ = frames
         self._total_frames_ = total_frames
         self._last_response_cpsd_ = last_response_cpsd
