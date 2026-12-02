@@ -1,30 +1,3 @@
-# -*- coding: utf-8 -*-
-"""
-Example random vibration control law that uses ForceFinder for the inverse.
-
-This file lives outside the Rattlesnake package on purpose: ForceFinder is not
-a Rattlesnake dependency.  To use it, install ForceFinder into the same Python
-environment as Rattlesnake ("pip install forcefinder"), then in the random
-vibration environment click Select Control Law..., Import Control Script, and
-choose this file.
-
-The control law builds a ForceFinder PowerSourcePathReceiver from the system
-identification transfer functions, the specification, and the system
-identification response CPSD (for the buzz method).  It runs the selected
-ForceFinder inverse each time new system identification data arrives, and the
-resulting drive CPSD is played to the shakers.  With match_trace on, later
-control iterations scale the last drive so the trace of the measured response
-matches the trace of the specification.
-
-Parameters are plain strings (typing.Literal) rather than Enums: the control
-law settings are sent to the data analysis process, and Enum members defined in
-a file loaded by path cannot be sent there.
-"""
-
-# pylint: disable=invalid-name
-
-# cvxpy must be imported before sdynpy (which ForceFinder imports).  Importing
-# sdynpy first makes the cvxpy import crash with a DLL clash on Windows.
 import cvxpy  # noqa: F401  pylint: disable=unused-import
 
 from typing import Literal
@@ -37,55 +10,11 @@ from sdynpy.core.sdynpy_data import FunctionTypes, data_array
 from rattlesnake.control_laws.abstract_control_law import AbstractControlClass
 from rattlesnake.environment.environment_utilities import EnvironmentType
 
-# Node numbers for the coordinates given to ForceFinder.  The control law does
-# not receive the hardware channel list, so the control channels and drives
-# are numbered from these offsets in direction 1.
 RESPONSE_NODE_OFFSET = 1
 REFERENCE_NODE_OFFSET = 1001
 
 
 class forcefinder_power_control(AbstractControlClass):
-    """
-    Random vibration control law using a ForceFinder PowerSourcePathReceiver.
-
-    Parameters
-    ----------
-    ise_technique : str
-        The ForceFinder inverse method:
-
-        - manual_inverse: pseudoinverse with the settings below
-        - auto_tikhonov_by_l_curve: Tikhonov regularization with the
-          regularization parameter chosen by the L-curve
-        - auto_truncation_by_l_curve: truncated SVD with the number of
-          singular values chosen by the L-curve
-
-    method : str
-        manual_inverse only: standard, threshold, tikhonov, or truncation.
-    cond_num_threshold : float
-        manual_inverse with method "threshold": condition number threshold.
-    regularization_parameter : float
-        manual_inverse with method "tikhonov": regularization parameter.
-    num_retained_values : int
-        manual_inverse with method "truncation": singular values to keep.
-    number_regularization_values : int
-        auto_tikhonov_by_l_curve: number of regularization values searched.
-    l_curve_type : str
-        Automatic methods: standard or forces.
-    optimality_condition : str
-        Automatic methods: curvature or distance.
-    curvature_method : str
-        auto_truncation_by_l_curve with the curvature condition: numerical or
-        cubic_spline.
-    use_buzz : bool
-        Use the buzz method with the system identification response CPSD.
-        ForceFinder only applies it when the specification is a set of PSDs
-        rather than a full CPSD matrix.
-    match_trace : bool
-        Apply ForceFinder's match trace update to the inverse, and scale the
-        drives on later control iterations so the response trace matches the
-        specification trace.
-    """
-
     def __init__(
         self,
         *args,
