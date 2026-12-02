@@ -840,6 +840,7 @@ class RandomVibrationUI(SysIdEnvironmentUI):
         result, control_parameters = ControlModuleDialog.select_control_law(
             CONTROL_FUNCTION_ARGUMENTS,
             AbstractControlClass,
+            CONTROL_TYPE,
             self.control_parameters,
             parent=self.definition_widget,
         )

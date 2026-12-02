@@ -46,6 +46,7 @@ from rattlesnake.control_laws.control_law_utilities import (
     ControlLawType,
     ControlParameters,
     check_control_parameters,
+    get_control_law_environment_type,
     get_control_law_type,
     load_control_module,
     parse_control_parameter_entries,
@@ -497,6 +498,20 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
                 f"{control_script_data.control_object} is not callable"
             )
         actual_type = get_control_law_type(function)
+        if actual_type != ControlLawType.FUNCTION:
+            declared_type = get_control_law_environment_type(function)
+            if declared_type != CONTROL_TYPE:
+                declared = (
+                    "does not declare an environment"
+                    if declared_type is None
+                    else f"is declared for {declared_type}, not {CONTROL_TYPE}"
+                )
+                raise RattlesnakeError(
+                    f"{self.environment_name} control law class "
+                    f"{control_script_data.control_object} {declared}.  Control law "
+                    "classes must give their __init__ a keyword-only environment_type "
+                    f"argument defaulting to {CONTROL_TYPE}."
+                )
 
         if actual_type != control_script_data.control_type:
             raise RattlesnakeError(

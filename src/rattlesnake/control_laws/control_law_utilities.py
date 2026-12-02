@@ -22,8 +22,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
 import importlib
+import importlib.metadata
 import inspect
 import os
+import pkgutil
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Iterable, Literal, get_origin
@@ -31,7 +33,24 @@ from typing import Any, Iterable, Literal, get_origin
 from rattlesnake.control_laws.abstract_interactive_control_law import (
     AbstractControlLawComputation,
 )
+from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.utilities import RattlesnakeError, load_python_module
+
+# Package holding Rattlesnake's built-in control laws.  It is always searched.
+BUILT_IN_CONTROL_LAW_PACKAGE = "rattlesnake.control_laws"
+
+# Entry point group other packages use to provide control laws.  A plugin
+# declares its control law module or package in its pyproject.toml:
+#
+#     [project.entry-points."rattlesnake.control_laws"]
+#     my_plugin = "my_plugin.control_laws"
+#
+# Every module in a listed package is searched.
+CONTROL_LAW_ENTRY_POINT_GROUP = "rattlesnake.control_laws"
+
+# Keyword-only __init__ argument whose default declares the environment a
+# control law class is written for.  It is not shown as a parameter.
+ENVIRONMENT_TYPE_ARGUMENT = "environment_type"
 
 
 class ControlLawType(Enum):
@@ -71,6 +90,7 @@ class ControlLawDefinition:
     extra_arguments: list[ControlLawArgument] = field(default_factory=list)
     accepts_any_keyword: bool = False
     docstring: str = ""
+    control_script: str | None = None
 
 
 def valid_annotation(annotation) -> bool:
@@ -131,6 +151,8 @@ def get_control_law_arguments(control_law) -> tuple[list[ControlLawArgument], bo
     for name, parameter in _signature_parameters(control_law).items():
         if parameter.kind != inspect.Parameter.KEYWORD_ONLY:
             continue
+        if name == ENVIRONMENT_TYPE_ARGUMENT:
+            continue  # Declared by the control law class, not set by the user
         if valid_annotation(parameter.annotation):
             extra_arguments.append(
                 ControlLawArgument(name, parameter.annotation, parameter.default)
@@ -151,6 +173,35 @@ def get_control_law_arguments(control_law) -> tuple[list[ControlLawArgument], bo
             for parameter in inspect.signature(control_law).parameters.values()
         )
     return extra_arguments, accepts_any_keyword
+
+
+def get_control_law_environment_type(control_law) -> EnvironmentType | None:
+    """Returns the environment a control law class declares it is written for
+
+    A control law class declares its environment with the default value of the
+    environment_type keyword-only argument of its __init__, for example
+    "environment_type: EnvironmentType = EnvironmentType.RANDOM".
+
+    Parameters
+    ----------
+    control_law : class
+        A control law class.
+
+    Returns
+    -------
+    EnvironmentType or None
+        The declared environment, or None if the class does not declare one
+        or control_law is not a class.
+    """
+    if not inspect.isclass(control_law):
+        return None
+    try:
+        parameter = _signature_parameters(control_law).get(ENVIRONMENT_TYPE_ARGUMENT)
+    except (TypeError, ValueError):
+        return None
+    if parameter is None or not isinstance(parameter.default, EnvironmentType):
+        return None
+    return parameter.default
 
 
 def _function_accepts(function, required_arguments) -> bool:
@@ -176,7 +227,10 @@ def _function_accepts(function, required_arguments) -> bool:
 
 
 def find_control_laws(
-    module, required_function_arguments: Iterable[str], control_class_base: type
+    module,
+    required_function_arguments: Iterable[str],
+    control_class_base: type,
+    environment_type: EnvironmentType | None = None,
 ) -> list[ControlLawDefinition]:
     """Finds the functions and classes in a module that can be used as control laws
 
@@ -190,20 +244,34 @@ def find_control_laws(
     control_class_base : type
         Base class of the environment's class-based control laws.  Classes
         deriving from it, or from AbstractControlLawComputation (interactive
-        control laws), are listed if they are not abstract.
+        control laws), are listed if they are not abstract and declare an
+        environment (see get_control_law_environment_type).
+    environment_type : EnvironmentType, optional
+        Only list classes declared for this environment.  If None, classes
+        declared for any environment are listed.  Functions cannot declare an
+        environment and are matched by their arguments instead.
 
     Returns
     -------
     list[ControlLawDefinition]
         The valid control laws, in the order inspect.getmembers returns them.
+        Only objects defined in the module are included, so a control law
+        imported from another module is not listed twice.
     """
     required_function_arguments = tuple(required_function_arguments)
     control_laws = []
     for name, obj in inspect.getmembers(module):
+        if getattr(obj, "__module__", None) != module.__name__:
+            continue
         if inspect.isclass(obj):
             if inspect.isabstract(obj) or not issubclass(
                 obj, (control_class_base, AbstractControlLawComputation)
             ):
+                continue
+            declared_type = get_control_law_environment_type(obj)
+            if declared_type is None:
+                continue
+            if environment_type is not None and declared_type != environment_type:
                 continue
         elif inspect.isfunction(obj) and not inspect.isgeneratorfunction(obj):
             if not _function_accepts(obj, required_function_arguments):
@@ -221,9 +289,100 @@ def find_control_laws(
                 extra_arguments,
                 accepts_any_keyword,
                 inspect.getdoc(obj) or "",
+                module.__name__,
             )
         )
     return control_laws
+
+
+def control_law_module_names() -> tuple[list[str], list[str]]:
+    """Lists the modules to search for control laws
+
+    These are the modules of Rattlesnake's built-in control law package and of
+    every module or package registered under the CONTROL_LAW_ENTRY_POINT_GROUP
+    entry point group.  Reading the entry points does not import the plugins;
+    packages are imported to list their modules.
+
+    Returns
+    -------
+    module_names : list[str]
+        Importable module names, without duplicates, built-in modules first.
+    problems : list[str]
+        A description of each entry point or package that could not be read.
+    """
+    sources = [BUILT_IN_CONTROL_LAW_PACKAGE]
+    problems = []
+    try:
+        entry_points = importlib.metadata.entry_points(group=CONTROL_LAW_ENTRY_POINT_GROUP)
+    except Exception as e:  # pylint: disable=broad-exception-caught
+        entry_points = []
+        problems.append(f"Could not read {CONTROL_LAW_ENTRY_POINT_GROUP} entry points: {e}")
+    for entry_point in entry_points:
+        # Only the module part is used; an ":attribute" suffix is ignored
+        sources.append(entry_point.value.split(":")[0].strip())
+
+    module_names = []
+    for source in sources:
+        try:
+            module = importlib.import_module(source)
+        except Exception as e:  # pylint: disable=broad-exception-caught
+            problems.append(f"{source}: {e}")
+            continue
+        if source not in module_names:
+            module_names.append(source)
+        if hasattr(module, "__path__"):  # A package: list its modules
+            for info in pkgutil.walk_packages(
+                module.__path__,
+                module.__name__ + ".",
+                onerror=lambda name: problems.append(f"{name}: could not be listed"),
+            ):
+                if info.name not in module_names:
+                    module_names.append(info.name)
+    return module_names, problems
+
+
+def discover_control_laws(
+    required_function_arguments: Iterable[str],
+    control_class_base: type,
+    environment_type: EnvironmentType,
+) -> tuple[list[ControlLawDefinition], list[str]]:
+    """Finds the control laws available to an environment
+
+    Searches the modules from control_law_module_names, importing each one.  A
+    module that fails to import is skipped and reported, so one broken plugin
+    does not hide the other control laws.
+
+    Parameters
+    ----------
+    required_function_arguments : Iterable[str]
+        Arguments the environment passes by keyword to every control law function.
+    control_class_base : type
+        Base class of the environment's class-based control laws.
+    environment_type : EnvironmentType
+        The environment; only classes declared for it are listed.
+
+    Returns
+    -------
+    control_laws : list[ControlLawDefinition]
+        The control laws found, with control_script set to their module name.
+    problems : list[str]
+        A description of each module that could not be searched.
+    """
+    required_function_arguments = tuple(required_function_arguments)
+    module_names, problems = control_law_module_names()
+    control_laws = []
+    for module_name in module_names:
+        try:
+            module = importlib.import_module(module_name)
+        except Exception as e:  # pylint: disable=broad-exception-caught
+            problems.append(f"{module_name}: {e}")
+            continue
+        control_laws.extend(
+            find_control_laws(
+                module, required_function_arguments, control_class_base, environment_type
+            )
+        )
+    return control_laws, problems
 
 
 def check_control_parameters(control_law, control_parameters: dict | None) -> list[str]:

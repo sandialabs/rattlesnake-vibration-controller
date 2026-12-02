@@ -20,6 +20,7 @@ rattlesnake/examples/control_laws/control_laws.py.
 import numpy as np
 
 from rattlesnake.control_laws.abstract_control_law import AbstractControlClass
+from rattlesnake.environment.environment_utilities import EnvironmentType
 
 
 class pseudoinverse_control(AbstractControlClass):
@@ -34,11 +35,16 @@ class pseudoinverse_control(AbstractControlClass):
         Singular value cutoff for the pseudoinverse.  The default is 1e-15.
     """
 
-    def __init__(self, *args, rcond: float = 1e-15, **kwargs):
-        # rcond is keyword-only, so the control law selector shows it as a
-        # parameter and the environment passes it as a keyword argument
+    def __init__(
+        self,
+        *args,
+        environment_type: EnvironmentType = EnvironmentType.RANDOM,
+        rcond: float = 1e-15,
+        **kwargs,
+    ):
         self.rcond = rcond
-        super().__init__(*args, **kwargs)
+
+        super().__init__(*args, environment_type=environment_type, **kwargs)
 
     def control(
         self,
@@ -79,11 +85,17 @@ class match_trace_pseudoinverse(AbstractControlClass):
         Singular value cutoff for the pseudoinverse.  The default is 1e-15.
     """
 
-    def __init__(self, *args, rcond: float = 1e-15, **kwargs):
+    def __init__(
+        self,
+        *args,
+        environment_type: EnvironmentType = EnvironmentType.RANDOM,
+        rcond: float = 1e-15,
+        **kwargs,
+    ):
         # rcond is keyword-only, so the control law selector shows it as a
         # parameter and the environment passes it as a keyword argument
         self.rcond = rcond
-        super().__init__(*args, **kwargs)
+        super().__init__(*args, environment_type=environment_type, **kwargs)
 
     def control(
         self,
@@ -108,7 +120,9 @@ class match_trace_pseudoinverse(AbstractControlClass):
             # Invert the transfer function using the pseudoinverse
             tf_pinv = np.linalg.pinv(self.transfer_function, self.rcond)
             # Return the least squares solution for the new output CPSD
-            output = tf_pinv @ self.specification @ tf_pinv.conjugate().transpose(0, 2, 1)
+            output = (
+                tf_pinv @ self.specification @ tf_pinv.conjugate().transpose(0, 2, 1)
+            )
         else:
             # Scale the last output cpsd by the trace ratio between spec and last response
             trace_ratio = np.einsum("ijj->i", self.specification) / np.einsum(
@@ -136,14 +150,17 @@ class buzz_control(AbstractControlClass):
         Singular value cutoff for the pseudoinverse.  The default is 1e-15.
     """
 
-    def __init__(self, *args, rcond: float = 1e-15, **kwargs):
-        # rcond is keyword-only, so the control law selector shows it as a
-        # parameter and the environment passes it as a keyword argument
+    def __init__(
+        self,
+        *args,
+        environment_type: EnvironmentType = EnvironmentType.RANDOM,
+        rcond: float = 1e-15,
+        **kwargs,
+    ):
         self.rcond = rcond
-        # Set before super().__init__, which calls system_id_update if system
-        # identification data is already available
         self.modified_specification = None
-        super().__init__(*args, **kwargs)
+
+        super().__init__(*args, environment_type=environment_type, **kwargs)
 
     def system_id_update(self, sysid_data, frames=None, total_frames=None):
         # Store the system identification data to the properties

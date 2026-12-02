@@ -29,6 +29,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from rattlesnake.environment.environment_utilities import EnvironmentType
+
 if TYPE_CHECKING:  # Avoid circular imports; the environment imports control_laws
     from rattlesnake.environment.random_vibration_sys_id_environment import (
         RandomVibrationMetadata,
@@ -56,9 +58,22 @@ class AbstractControlClass(ABC):
     widget for each one, and the environment passes the values as keyword
     arguments.  For example::
 
-        def __init__(self, *args, rcond: float = 1e-15, **kwargs):
+        def __init__(
+            self,
+            *args,
+            environment_type: EnvironmentType = EnvironmentType.RANDOM,
+            rcond: float = 1e-15,
+            **kwargs,
+        ):
             self.rcond = rcond
-            super().__init__(*args, **kwargs)
+            super().__init__(*args, environment_type=environment_type, **kwargs)
+
+    Each subclass declares the environment it is written for with the default
+    value of an environment_type keyword-only argument of its __init__, as
+    above, and passes it on to super().__init__.  Rattlesnake reads that
+    default to decide which environment's control law selector lists the
+    class; it is not shown as a parameter and the environment does not pass
+    it.
     """
 
     def __init__(
@@ -70,6 +85,8 @@ class AbstractControlClass(ABC):
         total_frames: int = None,
         last_response_cpsd: np.ndarray = None,
         last_output_cpsd: np.ndarray = None,
+        *,
+        environment_type: EnvironmentType,
     ):
         """
         Initializes the control law
@@ -108,7 +125,16 @@ class AbstractControlClass(ABC):
             channels x drive channels representing the last CPSD matrix of
             drive outputs.  Will only be passed if the
             control is switched mid-run.  The default is None.
+        environment_type : EnvironmentType
+            The environment the control law is written for.  Subclasses pass
+            the default of their own environment_type argument.
         """
+        if not isinstance(environment_type, EnvironmentType):
+            raise TypeError(
+                f"{type(self).__name__} must pass an EnvironmentType as "
+                f"environment_type to super().__init__, got {environment_type!r}"
+            )
+        self._environment_type_ = environment_type
         self._environment_metadata_ = environment_metadata
         self._sysid_metadata_ = (
             sysid_metadata
@@ -133,6 +159,11 @@ class AbstractControlClass(ABC):
             self.system_id_update(sysid_data, frames, total_frames)
 
     # region Metadata properties
+    @property
+    def environment_type(self) -> EnvironmentType:
+        """The environment the control law is written for"""
+        return self._environment_type_
+
     @property
     def environment_metadata(self) -> RandomVibrationMetadata:
         """The metadata defining the random vibration environment"""
