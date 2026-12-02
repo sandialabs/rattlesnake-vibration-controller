@@ -116,11 +116,10 @@ class forcefinder_power_control(AbstractControlClass):
         self.curvature_method = curvature_method
         self.use_buzz = use_buzz
         self.match_trace = match_trace
-        # Results of the most recent inverse
+
         self.source_path_receiver = None
         self.drive_cpsd = None
-        # Set before super().__init__, which calls system_id_update if system
-        # identification data is already available
+
         super().__init__(*args, environment_type=environment_type, **kwargs)
 
     # region ForceFinder
@@ -148,11 +147,7 @@ class forcefinder_power_control(AbstractControlClass):
             }
         else:
             raise ValueError(f"Unknown ForceFinder inverse method {self.ise_technique}")
-        # Rattlesnake already gives the control law transformed quantities, so
-        # the source-path-receiver is built without transformations (ForceFinder
-        # then uses identity matrices).  use_transformation stays True because
-        # ForceFinder 0.2.2's match_trace_update fails on full CPSD matrices
-        # when it is False.
+
         arguments["use_transformation"] = True
         arguments["use_buzz"] = self.use_buzz and self.sysid_response_cpsd is not None
         return arguments
@@ -259,8 +254,6 @@ class forcefinder_power_control(AbstractControlClass):
             or self.last_response_cpsd is None
         ):
             return self.drive_cpsd
-        # Closed loop: scale the last drives by the ratio of the specification
-        # trace to the measured response trace at each frequency line
         trace_ratio = np.einsum("ijj->i", self.specification) / np.einsum(
             "ijj->i", self.last_response_cpsd
         )
