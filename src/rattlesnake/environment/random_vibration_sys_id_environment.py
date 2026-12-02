@@ -453,8 +453,12 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
             )
 
         if inspect.isgeneratorfunction(function):
-            actual_type = 1
-        elif inspect.isclass(function) and issubclass(
+            raise RattlesnakeError(
+                f"{self.environment_name} control function "
+                f"{self.control_python_function} is a generator; "
+                "generator control laws are no longer supported"
+            )
+        if inspect.isclass(function) and issubclass(
             function, AbstractControlLawComputation
         ):
             actual_type = 3
@@ -955,8 +959,11 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
             function = getattr(python_control_module, control_python_function)
             control_python_function_type = None
             if inspect.isgeneratorfunction(function):
-                control_python_function_type = 1
-            elif inspect.isclass(function) and issubclass(
+                raise RattlesnakeError(
+                    f"Control function {control_python_function} is a generator; "
+                    "generator control laws are no longer supported"
+                )
+            if inspect.isclass(function) and issubclass(
                 function, AbstractControlLawComputation
             ):
                 control_python_function_type = 3

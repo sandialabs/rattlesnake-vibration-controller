@@ -391,33 +391,6 @@ def buzz_control(specification, # Specifications
     # Return the least squares solution for the new output CPSD
     return tf_pinv@modified_spec@tf_pinv.conjugate().transpose(0,2,1)
 
-def buzz_control_generator():
-    output_cpsd = None
-    modified_spec = None
-    while True:
-        (specification, # Specifications
-         warning_levels, # Warning levels
-         abort_levels, # Abort Levels
-         transfer_function,  # Transfer Functions
-         noise_response_cpsd,  # Noise levels and correlation 
-         noise_reference_cpsd, # from the system identification
-         sysid_response_cpsd,  # Response levels and correlation
-         sysid_reference_cpsd, # from the system identification
-         multiple_coherence, # Coherence from the system identification
-         frames, # Number of frames in the CPSD and FRF matrices
-         total_frames, # Total frames that could be in the CPSD and FRF matrices
-         extra_parameters, # Extra parameters for the control law
-         last_response_cpsd, # Last Control Response for Error Correction
-         last_output_cpsd, # Last Control Excitation for Drive-based control
-            ) = yield output_cpsd
-        # Only comput the modified spec if it hasn't been yet.
-        if modified_spec is None:
-            modified_spec = match_coherence_phase(specification,sysid_response_cpsd)
-         # Invert the transfer function using the pseudoinverse
-        tf_pinv = np.linalg.pinv(transfer_function)
-        # Assign the output_cpsd so it is yielded next time through the loop
-        output_cpsd = tf_pinv@modified_spec@tf_pinv.conjugate().transpose(0,2,1)
-
 class buzz_control_class:
     def __init__(self,
                  specification : np.ndarray, # Specifications

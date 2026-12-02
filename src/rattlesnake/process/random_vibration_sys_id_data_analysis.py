@@ -39,6 +39,7 @@ from rattlesnake.process.abstract_sysid_data_analysis import (
 from rattlesnake.control_laws.abstract_interactive_control_law import ControlLawCommands
 from rattlesnake.utilities import (
     GlobalCommands,
+    RattlesnakeError,
     VerboseMessageQueue,
     flush_queue,
     power2db,
@@ -160,15 +161,11 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
         module = load_control_module(self.environment_metadata.control_python_script)
         # Pull out the function from the loaded module
         if self.environment_metadata.control_python_function_type == 1:  # Generator
-            # Get the generator function
-            generator_function = getattr(
-                module, self.environment_metadata.control_python_function
-            )()
-            # Get us to the first yield statement
-            next(generator_function)
-            # Define the control function as the generator's send function
-            self.control_function = generator_function.send
-        elif self.environment_metadata.control_python_function_type == 2:  # Class
+            raise RattlesnakeError(
+                f"{self.environment_metadata.control_python_function} is a generator; "
+                "generator control laws are no longer supported"
+            )
+        if self.environment_metadata.control_python_function_type == 2:  # Class
             self.control_function = getattr(
                 module, self.environment_metadata.control_python_function
             )(
@@ -223,26 +220,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
         """Runs the control law with system identification information to predict control"""
         if self.sysid_data.sysid_frf is None:
             return
-        if self.environment_metadata.control_python_function_type == 1:  # Generator
-            output_cpsd = self.control_function(
-                (
-                    self.environment_metadata.specification_cpsd_matrix,  # Specifications
-                    self.environment_metadata.specification_warning_matrix,  # Warning levels
-                    self.environment_metadata.specification_abort_matrix,  # Abort Levels
-                    self.sysid_data.sysid_frf,  # Transfer Functions
-                    self.sysid_data.sysid_response_noise,  # Noise levels and correlation
-                    self.sysid_data.sysid_reference_noise,  # from the system identification
-                    self.sysid_data.sysid_response_cpsd,  # Response levels and correlation
-                    self.sysid_data.sysid_reference_cpsd,  # from the system identification
-                    self.sysid_data.sysid_coherence,  # Coherence from the system identification
-                    self.parameters.sysid_averages,  # Number of frames in the CPSD
-                    self.parameters.sysid_averages,  # Total number of frames
-                    self.environment_metadata.control_python_function_parameters,  # Extra parameters
-                    None,  # Last Control Response for Error Correction
-                    None,  # Last Control Excitation for Drive-based control
-                )
-            )
-        elif self.environment_metadata.control_python_function_type in [
+        if self.environment_metadata.control_python_function_type in [
             2,
             3,
         ]:  # Class or Interactive
@@ -481,26 +459,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                 if self.environment_metadata.update_tf_during_control
                 else self.sysid_data.sysid_coherence
             )
-            if self.environment_metadata.control_python_function_type == 1:  # Generator
-                output_cpsd = self.control_function(
-                    (
-                        self.environment_metadata.specification_cpsd_matrix,  # Specifications
-                        self.environment_metadata.specification_warning_matrix,  # Warning levels
-                        self.environment_metadata.specification_abort_matrix,  # Abort Levels
-                        control_frf,  # Transfer Functions
-                        self.sysid_data.sysid_response_noise,  # Noise levels and correlation
-                        self.sysid_data.sysid_reference_noise,  # from the system identification
-                        self.sysid_data.sysid_response_cpsd,  # Response levels and correlation
-                        self.sysid_data.sysid_reference_cpsd,  # from the system identification
-                        control_coherence,  # Coherence
-                        self.frames,  # Number of frames in the CPSD
-                        self.environment_metadata.frames_in_cpsd,  # Total number of frames
-                        self.environment_metadata.control_python_function_parameters,  # Extra parameters
-                        self.last_response_cpsd,  # Last Control Response for Error Correction
-                        self.last_drive_cpsd,  # Last Control Excitation for Drive-based control
-                    )
-                )
-            elif self.environment_metadata.control_python_function_type in [
+            if self.environment_metadata.control_python_function_type in [
                 2,
                 3,
             ]:  # Class or interactive class
