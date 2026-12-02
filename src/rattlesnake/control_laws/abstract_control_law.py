@@ -152,9 +152,9 @@ class AbstractControlClass(ABC):
         return self._environment_metadata_.specification_abort_matrix
 
     @property
-    def extra_parameters(self) -> str:
-        """Extra parameters string to be parsed by the control law"""
-        return self._environment_metadata_.control_python_function_parameters
+    def control_parameters(self) -> dict:
+        """Extra control law parameters, as a dictionary of key/value pairs"""
+        return self._environment_metadata_.control_script_data.control_parameters or {}
 
     @property
     def frequencies(self) -> np.ndarray:

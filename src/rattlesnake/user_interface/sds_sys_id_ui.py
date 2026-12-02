@@ -14,10 +14,9 @@ from rattlesnake.environment.sds_sys_id_metadata import (
     SRSDisplacementType,
     SDSParameters,
     SpecParameters,
-    ControlLawType,
-    ControlParameters,
     convert_decay_strategy,
 )
+from rattlesnake.control_laws.control_law_utilities import ControlLawType, ControlParameters
 from rattlesnake.engine import RattlesnakeController
 from rattlesnake.environment.sds_sys_id_utilities import (
     octspace,

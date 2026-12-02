@@ -69,10 +69,9 @@ from rattlesnake.environment.sds_sys_id_metadata import (
     SRSType,
     SRSDisplacementType,
     SDSParameters,
-    ControlParameters,
-    ControlLawType,
     SpecParameters,
 )
+from rattlesnake.control_laws.control_law_utilities import ControlLawType, ControlParameters
 from rattlesnake.environment.sds_sys_id_environment import SDSCommands
 from rattlesnake.environment.sds_sys_id_utilities import SDSInstructions
 

@@ -46,9 +46,8 @@ from rattlesnake.environment.environment_utilities import (
 )
 from rattlesnake.environment.sds_sys_id_metadata import (
     SDSMetadata,
-    ControlLawType,
-    ControlParameters,
 )
+from rattlesnake.control_laws.control_law_utilities import ControlLawType, ControlParameters
 from rattlesnake.environment.sds_sys_id_utilities import (
     SDSQueues,
     SDSCommands,

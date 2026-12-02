@@ -37,9 +37,9 @@ from rattlesnake.process.abstract_sysid_data_analysis import (
     SysIdMetadata,
 )
 from rattlesnake.control_laws.abstract_interactive_control_law import ControlLawCommands
+from rattlesnake.control_laws.control_law_utilities import ControlLawType
 from rattlesnake.utilities import (
     GlobalCommands,
-    RattlesnakeError,
     VerboseMessageQueue,
     flush_queue,
     power2db,
@@ -158,17 +158,11 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
             self.environment_metadata.fft_lines
         )
         # Load in the control script
-        module = load_control_module(self.environment_metadata.control_python_script)
+        control_script_data = self.environment_metadata.control_script_data
+        module = load_control_module(control_script_data.control_script)
         # Pull out the function from the loaded module
-        if self.environment_metadata.control_python_function_type == 1:  # Generator
-            raise RattlesnakeError(
-                f"{self.environment_metadata.control_python_function} is a generator; "
-                "generator control laws are no longer supported"
-            )
-        if self.environment_metadata.control_python_function_type == 2:  # Class
-            self.control_function = getattr(
-                module, self.environment_metadata.control_python_function
-            )(
+        if self._control_type == ControlLawType.CLASS:
+            self.control_function = getattr(module, control_script_data.control_object)(
                 self.environment_metadata,  # Environment metadata (specification, limits, etc.)
                 self.parameters,  # System identification metadata
                 self._control_sysid_data(),  # System identification data
@@ -177,10 +171,8 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                 self.last_response_cpsd,  # Last Control Response for Error Correction
                 self.last_drive_cpsd,  # Last Control Excitation for Drive-based control
             )
-        elif self.environment_metadata.control_python_function_type == 3:  # Interactive
-            control_class = getattr(
-                module, self.environment_metadata.control_python_function
-            )
+        elif self._control_type == ControlLawType.INTERACTIVE_CLASS:
+            control_class = getattr(module, control_script_data.control_object)
             self.control_function = control_class(
                 self.environment_name,
                 self.gui_update_queue,
@@ -195,9 +187,12 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
             self.last_interactive_parameters = None
             self.has_sent_interactive_control_transfer_function_results = False
         else:  # Function
-            self.control_function = getattr(
-                module, self.environment_metadata.control_python_function
-            )
+            self.control_function = getattr(module, control_script_data.control_object)
+
+    @property
+    def _control_type(self) -> ControlLawType:
+        """The type of the environment's control law"""
+        return self.environment_metadata.control_script_data.control_type
 
     def _control_sysid_data(self) -> SysIdDataPackage:
         """Returns the system identification data to hand to a control class.
@@ -220,12 +215,12 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
         """Runs the control law with system identification information to predict control"""
         if self.sysid_data.sysid_frf is None:
             return
-        if self.environment_metadata.control_python_function_type in [
-            2,
-            3,
-        ]:  # Class or Interactive
+        if self._control_type in (
+            ControlLawType.CLASS,
+            ControlLawType.INTERACTIVE_CLASS,
+        ):
             if (
-                self.environment_metadata.control_python_function == 2
+                self._control_type == ControlLawType.CLASS
                 or not self.has_sent_interactive_control_transfer_function_results
             ):
                 self.control_function.system_id_update(
@@ -233,7 +228,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                     self.parameters.sysid_averages,  # Number of frames in the CPSD
                     self.parameters.sysid_averages,  # Total number of frames
                 )
-                if self.environment_metadata.control_python_function_type == 3:
+                if self._control_type == ControlLawType.INTERACTIVE_CLASS:
                     self.gui_update_queue.put(
                         (
                             self.environment_name,
@@ -252,7 +247,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                     )
                     self.has_sent_interactive_control_transfer_function_results = True
             if (
-                self.environment_metadata.control_python_function_type == 2
+                self._control_type == ControlLawType.CLASS
                 or self.last_interactive_parameters is not None
             ):
                 output_cpsd = self.control_function.control(
@@ -289,7 +284,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                 self.sysid_data.sysid_coherence,  # Coherence from the system identification
                 self.parameters.sysid_averages,  # Number of frames in the CPSD
                 self.parameters.sysid_averages,  # Total number of frames
-                self.environment_metadata.control_python_function_parameters,  # Extra parameters
+                self.environment_metadata.control_script_data.control_parameters,  # Extra parameters
                 None,  # Last Control Response for Error Correction
                 None,  # Last Control Excitation for Drive-based control
             )
@@ -328,7 +323,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                 ),
             )
         )
-        if self.environment_metadata.control_python_function_type == 3:
+        if self._control_type == ControlLawType.INTERACTIVE_CLASS:
             self.has_sent_interactive_control_transfer_function_results = False
 
     def run_control(self, data):  # pylint: disable=unused-argument
@@ -459,10 +454,10 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                 if self.environment_metadata.update_tf_during_control
                 else self.sysid_data.sysid_coherence
             )
-            if self.environment_metadata.control_python_function_type in [
-                2,
-                3,
-            ]:  # Class or interactive class
+            if self._control_type in (
+                ControlLawType.CLASS,
+                ControlLawType.INTERACTIVE_CLASS,
+            ):
                 output_cpsd = self.control_function.control(
                     control_frf,  # Transfer Functions
                     control_coherence,  # Coherence
@@ -484,7 +479,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                     control_coherence,  # Coherence
                     self.frames,  # Number of frames in the CPSD
                     self.environment_metadata.frames_in_cpsd,  # Total number of frames
-                    self.environment_metadata.control_python_function_parameters,  # Extra parameters
+                    self.environment_metadata.control_script_data.control_parameters,  # Extra parameters
                     self.last_response_cpsd,  # Last Control Response for Error Correction
                     self.last_drive_cpsd,  # Last Control Excitation for Drive-based control
                 )
@@ -509,7 +504,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
 
     def update_interactive_control_parameters(self, interactive_control_parameters):
         """Updates parameters for the interactive control law"""
-        if self.environment_metadata.control_python_function_type == 3:  # Interactive
+        if self._control_type == ControlLawType.INTERACTIVE_CLASS:  # Interactive
             self.control_function.update_parameters(interactive_control_parameters)
             self.last_interactive_parameters = interactive_control_parameters
         else:
@@ -520,7 +515,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
 
     def send_interactive_command(self, command):
         """Sends a command to the interactive control law"""
-        if self.environment_metadata.control_python_function_type == 3:  # Interactive
+        if self._control_type == ControlLawType.INTERACTIVE_CLASS:  # Interactive
             self.control_function.send_command(command)
         else:
             raise ValueError(

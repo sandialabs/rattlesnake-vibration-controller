@@ -24,10 +24,9 @@ from rattlesnake.environment.sds_sys_id_metadata import (
     SRSType,
     SRSDisplacementType,
     SDSParameters,
-    ControlParameters,
-    ControlLawType,
     SpecParameters,
 )
+from rattlesnake.control_laws.control_law_utilities import ControlLawType, ControlParameters
 from rattlesnake.environment.sds_sys_id_utilities import SDSInstructions
 from rattlesnake.environment.random_vibration_sys_id_utilities import load_specification
 from rattlesnake.process.abstract_sysid_data_analysis import SysIdMetadata
@@ -121,10 +120,12 @@ def build_combined_controller(
         cpsd_overlap=0.5,
         percent_lines_out=10.0,
         allow_automatic_aborts=False,
-        control_python_script="rattlesnake.control_laws.random_vibration_sys_id_control_law",
-        control_python_function="buzz_control",
-        control_python_function_type=2,
-        control_python_function_parameters="",
+        control_script_data=ControlParameters(
+            control_script="rattlesnake.control_laws.random_vibration_sys_id_control_law",
+            control_object="buzz_control",
+            control_type=ControlLawType.CLASS,
+            control_parameters={},
+        ),
         control_channel_indices=[
             index
             for index, channel in enumerate(channel_list)

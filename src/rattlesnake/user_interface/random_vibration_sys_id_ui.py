@@ -15,11 +15,17 @@ from rattlesnake.engine import RattlesnakeController
 from rattlesnake.control_laws.abstract_interactive_control_law import (
     ControlLawUICommands,
 )
+from rattlesnake.control_laws.control_law_utilities import (
+    ControlLawType,
+    ControlParameters,
+    format_control_parameters,
+    get_control_law_type,
+    parse_control_parameter_entries,
+)
 from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.environment.random_vibration_sys_id_environment import (
     DEFAULT_CONTROL_FUNCTION,
     DEFAULT_CONTROL_SCRIPT,
-    detect_control_function_type,
     RandomVibrationCommands,
     RandomVibrationMetadata,
     RandomVibrationUICommands,
@@ -51,7 +57,11 @@ from rattlesnake.utilities import (
 )
 
 CONTROL_TYPE = EnvironmentType.RANDOM
-CONTROL_FUNCTION_TYPE_NAMES = ["Function", "Generator", "Class", "Interactive"]
+CONTROL_FUNCTION_TYPE_NAMES = {
+    ControlLawType.FUNCTION: "Function",
+    ControlLawType.CLASS: "Class",
+    ControlLawType.INTERACTIVE_CLASS: "Interactive",
+}
 MAXIMUM_NAME_LENGTH = 50
 
 
@@ -599,7 +609,7 @@ class RandomVibrationUI(SysIdEnvironmentUI):
             names=["Real Prediction", "Imag Prediction"],
         )
         # Create the interactive control law if necessary
-        if self.control_function_type == 3:
+        if self.control_function_type == ControlLawType.INTERACTIVE_CLASS:
             control_class = getattr(
                 self.python_control_module,
                 self.definition_widget.control_function_input.itemText(
@@ -636,20 +646,17 @@ class RandomVibrationUI(SysIdEnvironmentUI):
             channel_list_bools = []
 
         if self.python_control_module is None:
-            control_module = None
-            control_function = None
-            control_function_type = None
-            control_function_parameters = None
+            control_script_data = ControlParameters(None, None, None, {})
         else:
-            control_module = (
-                self.definition_widget.control_script_file_path_input.text()
-            )
-            control_function = self.definition_widget.control_function_input.itemText(
-                self.definition_widget.control_function_input.currentIndex()
-            )
-            control_function_type = self.control_function_type
-            control_function_parameters = (
-                self.definition_widget.control_parameters_text_input.toPlainText()
+            control_script_data = ControlParameters(
+                control_script=self.definition_widget.control_script_file_path_input.text(),
+                control_object=self.definition_widget.control_function_input.itemText(
+                    self.definition_widget.control_function_input.currentIndex()
+                ),
+                control_type=self.control_function_type,
+                control_parameters=parse_control_parameter_entries(
+                    self.definition_widget.control_parameters_text_input.toPlainText().splitlines()
+                ),
             )
         metadata = RandomVibrationMetadata(
             environment_name=self.environment_name,
@@ -673,10 +680,7 @@ class RandomVibrationUI(SysIdEnvironmentUI):
             cpsd_overlap=self.definition_widget.cpsd_overlap_selector.value() / 100,
             response_transformation_matrix=self.response_transformation_matrix,
             output_transformation_matrix=self.output_transformation_matrix,
-            control_python_script=control_module,
-            control_python_function=control_function,
-            control_python_function_type=control_function_type,
-            control_python_function_parameters=control_function_parameters,
+            control_script_data=control_script_data,
             control_channel_indices=self.physical_control_indices,
             output_channel_indices=self.physical_output_indices,
             specification_frequency_lines=self.specification_frequency_lines,
@@ -728,17 +732,18 @@ class RandomVibrationUI(SysIdEnvironmentUI):
         self.definition_widget.cpsd_overlap_selector.setValue(
             metadata.cpsd_overlap * 100
         )
-        if metadata.control_python_script:
-            self.select_python_module(None, metadata.control_python_script)
+        control_script_data = metadata.control_script_data
+        if control_script_data.control_script:
+            self.select_python_module(None, control_script_data.control_script)
             function_index = self.definition_widget.control_function_input.findText(
-                metadata.control_python_function
+                control_script_data.control_object
             )
             if function_index >= 0:
                 self.definition_widget.control_function_input.setCurrentIndex(
                     function_index
                 )
         self.definition_widget.control_parameters_text_input.setPlainText(
-            metadata.control_python_function_parameters or ""
+            format_control_parameters(control_script_data.control_parameters)
         )
         self.definition_widget.frequency_lines_out_spinbox.setValue(
             metadata.percent_lines_out
@@ -934,7 +939,7 @@ class RandomVibrationUI(SysIdEnvironmentUI):
         except AttributeError:
             return
         try:
-            self.control_function_type = detect_control_function_type(function)
+            self.control_function_type = get_control_law_type(function)
         except RattlesnakeError:
             return  # Generator control laws are no longer supported
         self.definition_widget.control_function_type_display.setText(

@@ -1,7 +1,16 @@
 import numpy as np
 
 # region Templates
-_NETCDF_SKIP_ATTRIBUTES = {"control_python_script"}
+_NETCDF_SKIP_ATTRIBUTES = {
+    "control_python_script",
+    # Replaced by the control_parameters group when random metadata switched to
+    # ControlParameters; example files that predate it still have them
+    "control_python_function",
+    "control_python_function_type",
+    "control_python_function_parameters",
+}
+# Subgroups added after the example files were made
+_NETCDF_NEW_GROUPS = {"control_parameters"}
 
 
 def diff_netcdf_groups(original_group, saved_group, prefix=""):
@@ -55,7 +64,7 @@ def diff_netcdf_groups(original_group, saved_group, prefix=""):
                 prefix=f"{prefix}{name}/",
             )
         )
-    for name in sorted(original_groups ^ saved_groups):
+    for name in sorted((original_groups ^ saved_groups) - _NETCDF_NEW_GROUPS):
         differences.append(f"{prefix}groups/{name}: only present in one file")
 
     return differences

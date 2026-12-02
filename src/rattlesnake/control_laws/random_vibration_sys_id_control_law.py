@@ -28,8 +28,8 @@ class pseudoinverse_control(AbstractControlClass):
     matrix and pre- and post-multiplies the specification by that inverse via
     the formula Gvv = H^+ Gxx (H^*)^+.
 
-    The extra control parameters may contain a single number, which is used as
-    the "rcond" cutoff for the pseudoinverse.  The default is 1e-15.
+    The control parameters may contain "rcond", the singular value cutoff for
+    the pseudoinverse.  The default is 1e-15.
     """
 
     def control(
@@ -50,10 +50,7 @@ class pseudoinverse_control(AbstractControlClass):
             last_response_cpsd,
             last_output_cpsd,
         )
-        try:
-            rcond = float(self.extra_parameters)
-        except (TypeError, ValueError):
-            rcond = 1e-15
+        rcond = float(self.control_parameters.get("rcond", 1e-15))
         # Invert the transfer function using the pseudoinverse
         tf_pinv = np.linalg.pinv(self.transfer_function, rcond)
         # Return the least squares solution for the new output CPSD
@@ -69,8 +66,8 @@ class match_trace_pseudoinverse(AbstractControlClass):
     is on average higher or low.  This is equivalent to matching the "trace" (sum of
     the diagonal) of the CPSD specification in a closed-loop fashion.
 
-    The extra control parameters may contain a single number, which is used as
-    the "rcond" cutoff for the pseudoinverse.  The default is 1e-15.
+    The control parameters may contain "rcond", the singular value cutoff for
+    the pseudoinverse.  The default is 1e-15.
     """
 
     def control(
@@ -91,10 +88,7 @@ class match_trace_pseudoinverse(AbstractControlClass):
             last_response_cpsd,
             last_output_cpsd,
         )
-        try:
-            rcond = float(self.extra_parameters)
-        except (TypeError, ValueError):
-            rcond = 1e-15
+        rcond = float(self.control_parameters.get("rcond", 1e-15))
         # If it's the first time through, do the actual control
         if self.last_output_cpsd is None:
             # Invert the transfer function using the pseudoinverse
@@ -122,8 +116,8 @@ class buzz_control(AbstractControlClass):
     The modified specification is computed once each time new system
     identification data is received, rather than every control iteration.
 
-    The extra control parameters may contain a single number, which is used as
-    the "rcond" cutoff for the pseudoinverse.  The default is 1e-15.
+    The control parameters may contain "rcond", the singular value cutoff for
+    the pseudoinverse.  The default is 1e-15.
     """
 
     def __init__(self, *args, **kwargs):
@@ -159,10 +153,7 @@ class buzz_control(AbstractControlClass):
             last_response_cpsd,
             last_output_cpsd,
         )
-        try:
-            rcond = float(self.extra_parameters)
-        except (TypeError, ValueError):
-            rcond = 1e-15
+        rcond = float(self.control_parameters.get("rcond", 1e-15))
         # Invert the transfer function using the pseudoinverse
         tf_pinv = np.linalg.pinv(self.transfer_function, rcond)
         # Return the least squares solution for the new output CPSD
