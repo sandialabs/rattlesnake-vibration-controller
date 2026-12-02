@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Iterable, Literal, get_origin
 
+from rattlesnake.control_laws.abstract_control_law import AbstractControlClass
 from rattlesnake.control_laws.abstract_interactive_control_law import (
     AbstractControlLawComputation,
 )
@@ -51,6 +52,11 @@ CONTROL_LAW_ENTRY_POINT_GROUP = "rattlesnake.control_laws"
 # Keyword-only __init__ argument whose default declares the environment a
 # control law class is written for.  It is not shown as a parameter.
 ENVIRONMENT_TYPE_ARGUMENT = "environment_type"
+
+# Arguments a control law function declares to receive time data.  Each is
+# passed the frames received since the previous call, stacked as
+# (frames, channels, samples), or None if there were none.
+TIME_DATA_ARGUMENTS = ("response_time_data", "reference_time_data")
 
 
 class ControlLawType(Enum):
@@ -383,6 +389,34 @@ def discover_control_laws(
             )
         )
     return control_laws, problems
+
+
+def control_law_uses_time_data(control_law) -> bool:
+    """Returns True if a control law wants measurement time data during control
+
+    A control law class wants time data if it overrides time_data_update.  A
+    control law function wants it if it declares any of TIME_DATA_ARGUMENTS.
+
+    Parameters
+    ----------
+    control_law : function or class
+        The control law.
+
+    Returns
+    -------
+    bool
+        True if the environment should send it time data.
+    """
+    if inspect.isclass(control_law):
+        for base in (AbstractControlClass, AbstractControlLawComputation):
+            if issubclass(control_law, base):
+                return control_law.time_data_update is not base.time_data_update
+        return callable(getattr(control_law, "time_data_update", None))
+    try:
+        parameters = inspect.signature(control_law).parameters
+    except (TypeError, ValueError):
+        return False
+    return any(name in parameters for name in TIME_DATA_ARGUMENTS)
 
 
 def check_control_parameters(control_law, control_parameters: dict | None) -> list[str]:

@@ -474,6 +474,7 @@ class CollectorMetadata:
         response_transformation_matrix=None,
         reference_transformation_matrix=None,
         write_time_data=False,
+        send_time_data=False,
     ):
         """Initializes data collector metadata
 
@@ -529,6 +530,11 @@ class CollectorMetadata:
             If True, accepted measurement frames will also be sent to the
             owning environment (via the environment command queue) so it can
             write the raw time data to its netCDF file, by default False
+        send_time_data : bool, optional
+            If True, each accepted frame is also put on the collector's time
+            data queue as (response_time_data, reference_time_data), with the
+            transformation matrices applied, no window, and divided by the test
+            level.  Used to give control laws time data.  By default False
         """
         self.num_channels = num_channels
         self.response_channel_indices = response_channel_indices
@@ -553,6 +559,7 @@ class CollectorMetadata:
         self.wait_samples = wait_samples
         self.kurtosis_buffer_length = kurtosis_buffer_length
         self.write_time_data = write_time_data
+        self.send_time_data = send_time_data
 
     def __eq__(self, other):
         try:
@@ -583,6 +590,7 @@ class DataCollectorProcess(AbstractMessageProcess):
         log_file_queue: mp.queues.Queue,
         gui_update_queue: mp.queues.Queue,
         environment_name,
+        time_data_out_queue: mp.queues.Queue | None = None,
     ):
         """
         Constructs the data collector class
@@ -596,6 +604,9 @@ class DataCollectorProcess(AbstractMessageProcess):
             of the environment and the controller
         environment_name : str
             The name of the environment that this process is generating signals for.
+        time_data_out_queue : mp.queues.Queue, optional
+            Queue that receives the time data of each accepted frame when the
+            collector metadata has send_time_data set.  The default is None.
 
         """
         super().__init__(process_name, log_file_queue, command_queue, gui_update_queue)
@@ -626,8 +637,10 @@ class DataCollectorProcess(AbstractMessageProcess):
         self.test_level = None
         self.data_in_queue = data_in_queue
         self.data_out_queues = data_out_queues
+        self.time_data_out_queue = time_data_out_queue
         self.last_frame = None
         self.pending_frame_ffts = None
+        self.pending_frame_time_data = None
         self.window_correction = None
         if DEBUG:
             self.received_data_index = 0
@@ -656,6 +669,8 @@ class DataCollectorProcess(AbstractMessageProcess):
         # the queue when we start up.
         for queue in self.data_out_queues:
             flush_queue(queue)
+        if self.time_data_out_queue is not None:
+            flush_queue(self.time_data_out_queue)
         self.collector_metadata = data
         self.frame_buffer = FrameBuffer(
             self.collector_metadata.num_channels,
@@ -750,6 +765,15 @@ class DataCollectorProcess(AbstractMessageProcess):
             with open("debug_data/framebuffer.pkl", "wb") as f:
                 pickle.dump(self.frame_buffer, f)
             self.received_data_index = 0
+
+    @property
+    def sending_time_data(self) -> bool:
+        """True if accepted frames are also sent to the time data queue"""
+        return (
+            self.time_data_out_queue is not None
+            and self.collector_metadata is not None
+            and getattr(self.collector_metadata, "send_time_data", False)
+        )
 
     def send_time_frame(self, frame, accepted):
         """Sends a measurement frame to the GUI for display and, if the
@@ -852,6 +876,13 @@ class DataCollectorProcess(AbstractMessageProcess):
                     f"Received output from framebuffer with RMS: \n  "
                     f"{rms_time(reference_frame, axis=-1)}"
                 )
+                # Time data for control laws: transformed, unwindowed, and
+                # scaled back to full level (copies, as windowing is in place)
+                time_data = (
+                    (response_frame / self.test_level, reference_frame / self.test_level)
+                    if self.sending_time_data
+                    else None
+                )
                 # Apply window functions
                 response_frame *= self.response_window / self.test_level
                 reference_frame *= self.reference_window / self.test_level
@@ -878,9 +909,12 @@ class DataCollectorProcess(AbstractMessageProcess):
                     )
                     for queue in self.data_out_queues:
                         queue.put(copy.deepcopy((response_fft, reference_fft)))
+                    if time_data is not None:
+                        self.time_data_out_queue.put(time_data)
                     self.log("Sent Data")
                 elif self.frame_buffer.manual_accept:
                     self.last_frame = frame
+                    self.pending_frame_time_data = time_data
                     self.send_time_frame(frame, False)
                     # Send the pending frame FRF to the GUI so it can display
                     # before the user accepts it.
@@ -928,9 +962,12 @@ class DataCollectorProcess(AbstractMessageProcess):
             response_fft, reference_fft = self.pending_frame_ffts
             for queue in self.data_out_queues:
                 queue.put(copy.deepcopy((response_fft, reference_fft)))
+            if self.pending_frame_time_data is not None and self.sending_time_data:
+                self.time_data_out_queue.put(self.pending_frame_time_data)
             self.log("Sent Data")
         self.last_frame = None
         self.pending_frame_ffts = None
+        self.pending_frame_time_data = None
         self.environment_command_queue.put(
             self.process_name, (DataCollectorCommands.ACCEPTED, keep_frame)
         )
@@ -949,6 +986,8 @@ class DataCollectorProcess(AbstractMessageProcess):
         self.log("Stopping Data Collection")
         for queue in self.data_out_queues:
             flush_queue(queue)
+        if self.time_data_out_queue is not None:
+            flush_queue(self.time_data_out_queue)
         self.command_queue.flush(self.process_name)
         self.frame_buffer.reset_trigger()
         self.environment_command_queue.put(
@@ -994,6 +1033,7 @@ def data_collector_process(
     gui_update_queue: mp.queues.Queue,
     shutdown_event: mp.synchronize.Event = None,
     process_name: str = None,
+    time_data_out_queue: mp.queues.Queue = None,
 ):
     """Random vibration data collector process function called by multiprocessing
 
@@ -1005,6 +1045,9 @@ def data_collector_process(
     ----------
     environment_name : str :
         Name of the environment associated with this signal generation process
+    time_data_out_queue : mp.queues.Queue, optional
+        Queue for the time data of accepted frames (see
+        CollectorMetadata.send_time_data).  The default is None.
     """
 
     data_collector_instance = DataCollectorProcess(
@@ -1016,6 +1059,7 @@ def data_collector_process(
         log_file_queue,
         gui_update_queue,
         environment_name,
+        time_data_out_queue=time_data_out_queue,
     )
 
     data_collector_instance.run(shutdown_event)

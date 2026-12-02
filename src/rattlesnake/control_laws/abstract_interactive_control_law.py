@@ -246,6 +246,31 @@ class AbstractControlLawComputation(ABC):
     def system_id_update(self):
         """Updates the control law based on parameters received from the system identification"""
 
+    def time_data_update(self, response_time_data, reference_time_data, frame_number):
+        """
+        Receives the time data of one accepted measurement frame during control
+
+        Called by the data analysis process for every accepted frame, in order,
+        before the next call to "control".  The default does nothing; override
+        it to use time data.  Rattlesnake only sends time data to control laws
+        that override this method.  It runs once per frame, so it should be
+        quick.
+
+        Parameters
+        ----------
+        response_time_data : numpy.ndarray
+            Control channel time data with shape (control channels, samples),
+            with the response transformation applied, no window, and scaled to
+            full test level (the same channels and scaling as the CPSDs).
+        reference_time_data : numpy.ndarray
+            Drive (reference) channel time data with shape (drives, samples),
+            with the reference transformation applied, no window, and scaled to
+            full test level.
+        frame_number : int
+            Count of frames received since control started, starting at 1.
+            Consecutive frames overlap by the environment's CPSD overlap.
+        """
+
     @staticmethod
     @abstractmethod
     def get_ui_class():

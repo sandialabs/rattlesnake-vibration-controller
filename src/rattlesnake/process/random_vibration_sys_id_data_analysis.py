@@ -23,6 +23,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
 import copy
+import inspect
 import multiprocessing as mp
 import time
 from enum import Enum
@@ -37,7 +38,12 @@ from rattlesnake.process.abstract_sysid_data_analysis import (
     SysIdMetadata,
 )
 from rattlesnake.control_laws.abstract_interactive_control_law import ControlLawCommands
-from rattlesnake.control_laws.control_law_utilities import ControlLawType, load_control_module
+from rattlesnake.control_laws.control_law_utilities import (
+    TIME_DATA_ARGUMENTS,
+    ControlLawType,
+    control_law_uses_time_data,
+    load_control_module,
+)
 from rattlesnake.utilities import (
     GlobalCommands,
     VerboseMessageQueue,
@@ -86,6 +92,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
         gui_update_queue: mp.queues.Queue,
         environment_name: str,
         ping_alive_event: mp.synchronize.Event,
+        time_data_in_queue: mp.queues.Queue | None = None,
     ):
         super().__init__(
             process_name,
@@ -139,6 +146,12 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
         self.startup = True
         self.has_sent_interactive_control_transfer_function_results = False
         self.last_interactive_parameters = None
+        # Time data sent by the data collector for control laws that use it
+        self.time_data_in_queue = time_data_in_queue
+        self.control_uses_time_data = False
+        self.time_frame_number = 0
+        self.response_time_frames = []
+        self.reference_time_frames = []
 
     # region StateSync
     def initialize_sysid_parameters(self, data: SysIdMetadata):
@@ -189,6 +202,74 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
             self.has_sent_interactive_control_transfer_function_results = False
         else:  # Function
             self.control_function = getattr(module, control_script_data.control_object)
+        self.control_uses_time_data = (
+            self.time_data_in_queue is not None
+            and control_law_uses_time_data(
+                getattr(module, control_script_data.control_object)
+            )
+        )
+        self.reset_time_data()
+
+    def reset_time_data(self):
+        """Discards any time data received but not yet given to the control law"""
+        if self.time_data_in_queue is not None:
+            flush_queue(self.time_data_in_queue)
+        self.time_frame_number = 0
+        self.response_time_frames = []
+        self.reference_time_frames = []
+
+    # Warn if this many time frames are waiting at once: the control law's
+    # time_data_update is not keeping up with the acquisition
+    TIME_DATA_BACKLOG_WARNING = 5
+
+    def receive_time_data(self):
+        """Gives the time data received since the last pass to the control law
+
+        Classes get time_data_update called once per frame, in order.  For
+        functions the frames are kept until the next control call, which
+        receives them through the arguments in TIME_DATA_ARGUMENTS.
+        """
+        if not self.control_uses_time_data:
+            return
+        frames = flush_queue(self.time_data_in_queue)
+        if len(frames) >= self.TIME_DATA_BACKLOG_WARNING:
+            self.log(
+                f"{len(frames)} time data frames were waiting; the control law's "
+                "time data handling may not be keeping up"
+            )
+        for response_time_data, reference_time_data in frames:
+            self.time_frame_number += 1
+            if self._control_type == ControlLawType.FUNCTION:
+                self.response_time_frames.append(response_time_data)
+                self.reference_time_frames.append(reference_time_data)
+            else:
+                self.control_function.time_data_update(
+                    response_time_data, reference_time_data, self.time_frame_number
+                )
+
+    def _function_time_data_arguments(self) -> dict:
+        """Time data arguments for a function control law, emptying the buffer
+
+        Only the arguments the function declares are included.  Each is the
+        frames received since the previous call, stacked as
+        (frames, channels, samples), or None if there were none.
+        """
+        if not self.control_uses_time_data:
+            return {}
+        stacked = {
+            "response_time_data": (
+                np.stack(self.response_time_frames) if self.response_time_frames else None
+            ),
+            "reference_time_data": (
+                np.stack(self.reference_time_frames) if self.reference_time_frames else None
+            ),
+        }
+        self.response_time_frames = []
+        self.reference_time_frames = []
+        parameters = inspect.signature(self.control_function).parameters
+        return {
+            name: stacked[name] for name in TIME_DATA_ARGUMENTS if name in parameters
+        }
 
     @property
     def _control_type(self) -> ControlLawType:
@@ -337,8 +418,11 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
         if self.startup:
             self.log("Starting Control")
             self.frames = 0
+            self.reset_time_data()
             self.data_out_queue.put([self.drive_cpsd_prediction])
             self.startup = False
+        # Time data first, so the control law has it before control() runs
+        self.receive_time_data()
         spectral_data = flush_queue(self.data_in_queue)
         if len(spectral_data) > 0:
             self.log("Obtained Spectral Data")
@@ -487,6 +571,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                     total_frames=self.environment_metadata.frames_in_cpsd,
                     last_response_cpsd=self.last_response_cpsd,
                     last_output_cpsd=self.last_drive_cpsd,
+                    **self._function_time_data_arguments(),  # If the function declares them
                     **self._control_parameters,  # Extra arguments declared by the control law
                 )
             self.log(
@@ -537,6 +622,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
             if not instruction[0] in [RandomVibrationDataAnalysisCommands.RUN_CONTROL]:
                 self.command_queue.put(self.process_name, instruction)
         flush_queue(self.data_out_queue)
+        self.reset_time_data()
         self.startup = True
         self.control_frf = None
         self.control_coherence = None
@@ -635,6 +721,7 @@ def random_data_analysis_process(
     ping_alive_event: mp.synchronize.Event,
     shutdown_event: mp.synchronize.Event = None,
     process_name=None,
+    time_data_in_queue: mp.queues.Queue = None,
 ):
     """Process defining the random vibration control calculations and data analysis
 
@@ -657,6 +744,9 @@ def random_data_analysis_process(
         A queue to send messages that will be logged in the log file
     process_name : str, optional
         A name for the process.  If not specified, it will be
+    time_data_in_queue : mp.queues.Queue, optional
+        A queue from which measurement time data is received for control laws
+        that use it.  The default is None.
     """
     data_analysis_instance = RandomVibrationDataAnalysisProcess(
         environment_name + " Data Analysis" if process_name is None else process_name,
@@ -668,6 +758,7 @@ def random_data_analysis_process(
         gui_update_queue,
         environment_name,
         ping_alive_event,
+        time_data_in_queue=time_data_in_queue,
     )
 
     data_analysis_instance.run(shutdown_event)

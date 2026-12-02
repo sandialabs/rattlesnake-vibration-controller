@@ -46,6 +46,7 @@ from rattlesnake.control_laws.control_law_utilities import (
     ControlLawType,
     ControlParameters,
     check_control_parameters,
+    control_law_uses_time_data,
     get_control_law_environment_type,
     get_control_law_type,
     load_control_module,
@@ -1225,6 +1226,8 @@ class RandomVibrationQueues:
         self.data_out_queue = data_out_queue
         self.data_for_spectral_computation_queue = mp.Queue()
         self.updated_spectral_quantities_queue = mp.Queue()
+        # Measurement time data from the collector for control laws that use it
+        self.time_data_for_analysis_queue = mp.Queue()
         self.cpsd_to_generate_queue = mp.Queue()
         self.log_file_queue = log_file_queue
 
@@ -1363,8 +1366,28 @@ class RandomVibrationEnvironment(SysIdEnvironment):
             (ControlLawCommands.UPDATE_INTERACTIVE_CONTROL_PARAMETERS, parameters),
         )
 
-    def get_data_collector_metadata(self):
-        """Gets relevant metadata for the data collector process"""
+    def control_law_uses_time_data(self) -> bool:
+        """True if the selected control law wants measurement time data"""
+        control_script_data = self.environment_metadata.control_script_data
+        try:
+            control_law = getattr(
+                load_control_module(control_script_data.control_script),
+                control_script_data.control_object,
+            )
+        except Exception:  # pylint: disable=broad-exception-caught
+            return False
+        return control_law_uses_time_data(control_law)
+
+    def get_data_collector_metadata(self, send_time_data: bool = False):
+        """Gets relevant metadata for the data collector process
+
+        Parameters
+        ----------
+        send_time_data : bool, optional
+            If True, the collector also sends the time data of each accepted
+            frame to the data analysis process for the control law.  The
+            default is False.
+        """
         num_channels = self.environment_metadata.number_of_channels
         response_channel_indices = self.environment_metadata.response_channel_indices
         reference_channel_indices = self.environment_metadata.reference_channel_indices
@@ -1406,6 +1429,7 @@ class RandomVibrationEnvironment(SysIdEnvironment):
             kurtosis_buffer_length=kurtosis_buffer_length,
             response_transformation_matrix=self.environment_metadata.response_transformation_matrix,
             reference_transformation_matrix=self.environment_metadata.reference_transformation_matrix,
+            send_time_data=send_time_data,
         )
 
     def get_signal_generation_metadata(self):
@@ -1536,12 +1560,14 @@ class RandomVibrationEnvironment(SysIdEnvironment):
         self.collector_shutdown_achieved = False
         self.spectral_shutdown_achieved = False
         self.analysis_shutdown_achieved = False
-        # Set up the collector
+        # Set up the collector, sending time data if the control law uses it
         self.queue_container.collector_command_queue.put(
             self.environment_name,
             (
                 DataCollectorCommands.INITIALIZE_COLLECTOR,
-                self.get_data_collector_metadata(),
+                self.get_data_collector_metadata(
+                    send_time_data=self.control_law_uses_time_data()
+                ),
             ),
         )
 
@@ -1839,6 +1865,7 @@ def random_vibration_process(
             ping_alive_event,
             shutdown_event,
         ),
+        kwargs={"time_data_in_queue": queue_container.time_data_for_analysis_queue},
     )
     analysis_proc.start()
     siggen_proc = new_process(
@@ -1867,6 +1894,7 @@ def random_vibration_process(
             queue_container.gui_update_queue,
             shutdown_event,
         ),
+        kwargs={"time_data_out_queue": queue_container.time_data_for_analysis_queue},
     )
 
     collection_proc.start()
