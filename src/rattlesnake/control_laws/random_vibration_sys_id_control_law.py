@@ -28,9 +28,17 @@ class pseudoinverse_control(AbstractControlClass):
     matrix and pre- and post-multiplies the specification by that inverse via
     the formula Gvv = H^+ Gxx (H^*)^+.
 
-    The control parameters may contain "rcond", the singular value cutoff for
-    the pseudoinverse.  The default is 1e-15.
+    Parameters
+    ----------
+    rcond : float
+        Singular value cutoff for the pseudoinverse.  The default is 1e-15.
     """
+
+    def __init__(self, *args, rcond: float = 1e-15, **kwargs):
+        # rcond is keyword-only, so the control law selector shows it as a
+        # parameter and the environment passes it as a keyword argument
+        self.rcond = rcond
+        super().__init__(*args, **kwargs)
 
     def control(
         self,
@@ -50,9 +58,8 @@ class pseudoinverse_control(AbstractControlClass):
             last_response_cpsd,
             last_output_cpsd,
         )
-        rcond = float(self.control_parameters.get("rcond", 1e-15))
         # Invert the transfer function using the pseudoinverse
-        tf_pinv = np.linalg.pinv(self.transfer_function, rcond)
+        tf_pinv = np.linalg.pinv(self.transfer_function, self.rcond)
         # Return the least squares solution for the new output CPSD
         return tf_pinv @ self.specification @ tf_pinv.conjugate().transpose(0, 2, 1)
 
@@ -66,9 +73,17 @@ class match_trace_pseudoinverse(AbstractControlClass):
     is on average higher or low.  This is equivalent to matching the "trace" (sum of
     the diagonal) of the CPSD specification in a closed-loop fashion.
 
-    The control parameters may contain "rcond", the singular value cutoff for
-    the pseudoinverse.  The default is 1e-15.
+    Parameters
+    ----------
+    rcond : float
+        Singular value cutoff for the pseudoinverse.  The default is 1e-15.
     """
+
+    def __init__(self, *args, rcond: float = 1e-15, **kwargs):
+        # rcond is keyword-only, so the control law selector shows it as a
+        # parameter and the environment passes it as a keyword argument
+        self.rcond = rcond
+        super().__init__(*args, **kwargs)
 
     def control(
         self,
@@ -88,11 +103,10 @@ class match_trace_pseudoinverse(AbstractControlClass):
             last_response_cpsd,
             last_output_cpsd,
         )
-        rcond = float(self.control_parameters.get("rcond", 1e-15))
         # If it's the first time through, do the actual control
         if self.last_output_cpsd is None:
             # Invert the transfer function using the pseudoinverse
-            tf_pinv = np.linalg.pinv(self.transfer_function, rcond)
+            tf_pinv = np.linalg.pinv(self.transfer_function, self.rcond)
             # Return the least squares solution for the new output CPSD
             output = tf_pinv @ self.specification @ tf_pinv.conjugate().transpose(0, 2, 1)
         else:
@@ -116,11 +130,16 @@ class buzz_control(AbstractControlClass):
     The modified specification is computed once each time new system
     identification data is received, rather than every control iteration.
 
-    The control parameters may contain "rcond", the singular value cutoff for
-    the pseudoinverse.  The default is 1e-15.
+    Parameters
+    ----------
+    rcond : float
+        Singular value cutoff for the pseudoinverse.  The default is 1e-15.
     """
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, rcond: float = 1e-15, **kwargs):
+        # rcond is keyword-only, so the control law selector shows it as a
+        # parameter and the environment passes it as a keyword argument
+        self.rcond = rcond
         # Set before super().__init__, which calls system_id_update if system
         # identification data is already available
         self.modified_specification = None
@@ -153,9 +172,8 @@ class buzz_control(AbstractControlClass):
             last_response_cpsd,
             last_output_cpsd,
         )
-        rcond = float(self.control_parameters.get("rcond", 1e-15))
         # Invert the transfer function using the pseudoinverse
-        tf_pinv = np.linalg.pinv(self.transfer_function, rcond)
+        tf_pinv = np.linalg.pinv(self.transfer_function, self.rcond)
         # Return the least squares solution for the new output CPSD
         return (
             tf_pinv

@@ -1,5 +1,4 @@
 import datetime
-import inspect
 import time
 import os
 from multiprocessing.queues import Queue
@@ -15,16 +14,17 @@ from rattlesnake.engine import RattlesnakeController
 from rattlesnake.control_laws.abstract_interactive_control_law import (
     ControlLawUICommands,
 )
+from rattlesnake.control_laws.abstract_control_law import AbstractControlClass
 from rattlesnake.control_laws.control_law_utilities import (
     ControlLawType,
     ControlParameters,
-    format_control_parameters,
+    default_control_parameters,
     get_control_law_type,
     load_control_module,
-    parse_control_parameter_entries,
 )
 from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.environment.random_vibration_sys_id_environment import (
+    CONTROL_FUNCTION_ARGUMENTS,
     DEFAULT_CONTROL_FUNCTION,
     DEFAULT_CONTROL_SCRIPT,
     RandomVibrationCommands,
@@ -38,6 +38,7 @@ from rattlesnake.process.random_vibration_sys_id_data_analysis import (
     RandomVibrationDataAnalysisUICommands,
 )
 from rattlesnake.user_interface.abstract_sys_id_user_interface import SysIdEnvironmentUI
+from rattlesnake.user_interface.control_module_user_interface import ControlModuleDialog
 from rattlesnake.environment.random_vibration_sys_id_utilities import (
     load_specification,
 )
@@ -53,7 +54,6 @@ from rattlesnake.user_interface.ui_utilities import (
 from rattlesnake.utilities import (
     _direction_map,
     DIRECTORY,
-    RattlesnakeError,
 )
 
 CONTROL_TYPE = EnvironmentType.RANDOM
@@ -142,8 +142,9 @@ class RandomVibrationUI(SysIdEnvironmentUI):
         self.response_transformation_matrix = None
         self.output_transformation_matrix = None
         self.transformation_matrix_dialog = None
+        self.control_parameters: ControlParameters | None = None
         self.python_control_module = None
-        self.control_function_type = None
+        self.python_control_script = None
         self.specification_frequency_lines = None
         self.specification_cpsd_matrix = None
         self.specification_warning_matrix = None
@@ -243,11 +244,8 @@ class RandomVibrationUI(SysIdEnvironmentUI):
         self.definition_widget.transformation_matrices_button.clicked.connect(
             self.define_transformation_matrices
         )
-        self.definition_widget.control_script_load_file_button.clicked.connect(
-            self.select_python_module
-        )
-        self.definition_widget.control_function_input.currentIndexChanged.connect(
-            self.update_control_function_type
+        self.definition_widget.control_law_select_button.clicked.connect(
+            self.select_control_law
         )
         self.definition_widget.load_spec_button.clicked.connect(self.select_spec_file)
         self.definition_widget.specification_row_selector.currentIndexChanged.connect(
@@ -506,8 +504,8 @@ class RandomVibrationUI(SysIdEnvironmentUI):
         self.output_transformation_matrix = None
         self.define_transformation_matrices(None, False)
         # Set the default control law if needed
-        if not self.definition_widget.control_script_file_path_input.text():
-            self.select_python_module(clicked=False, default=True)
+        if self.control_parameters is None:
+            self.set_default_control_parameters()
 
     def initialize_environment(self, environment_metadata):
         super().initialize_environment(environment_metadata)
@@ -609,12 +607,12 @@ class RandomVibrationUI(SysIdEnvironmentUI):
             names=["Real Prediction", "Imag Prediction"],
         )
         # Create the interactive control law if necessary
-        if self.control_function_type == ControlLawType.INTERACTIVE_CLASS:
+        if (
+            self.control_parameters is not None
+            and self.control_parameters.control_type == ControlLawType.INTERACTIVE_CLASS
+        ):
             control_class = getattr(
-                self.python_control_module,
-                self.definition_widget.control_function_input.itemText(
-                    self.definition_widget.control_function_input.currentIndex()
-                ),
+                self.get_control_module(), self.control_parameters.control_object
             )
             self.log(f"Building Interactive UI for class {control_class.__name__}")
             ui_class = control_class.get_ui_class()
@@ -645,19 +643,10 @@ class RandomVibrationUI(SysIdEnvironmentUI):
         else:
             channel_list_bools = []
 
-        if self.python_control_module is None:
+        if self.control_parameters is None:
             control_script_data = ControlParameters(None, None, None, {})
         else:
-            control_script_data = ControlParameters(
-                control_script=self.definition_widget.control_script_file_path_input.text(),
-                control_object=self.definition_widget.control_function_input.itemText(
-                    self.definition_widget.control_function_input.currentIndex()
-                ),
-                control_type=self.control_function_type,
-                control_parameters=parse_control_parameter_entries(
-                    self.definition_widget.control_parameters_text_input.toPlainText().splitlines()
-                ),
-            )
+            control_script_data = self.control_parameters
         metadata = RandomVibrationMetadata(
             environment_name=self.environment_name,
             channel_list_bools=channel_list_bools,
@@ -732,19 +721,7 @@ class RandomVibrationUI(SysIdEnvironmentUI):
         self.definition_widget.cpsd_overlap_selector.setValue(
             metadata.cpsd_overlap * 100
         )
-        control_script_data = metadata.control_script_data
-        if control_script_data.control_script:
-            self.select_python_module(None, control_script_data.control_script)
-            function_index = self.definition_widget.control_function_input.findText(
-                control_script_data.control_object
-            )
-            if function_index >= 0:
-                self.definition_widget.control_function_input.setCurrentIndex(
-                    function_index
-                )
-        self.definition_widget.control_parameters_text_input.setPlainText(
-            format_control_parameters(control_script_data.control_parameters)
-        )
+        self.set_control_parameters(metadata.control_script_data)
         self.definition_widget.frequency_lines_out_spinbox.setValue(
             metadata.percent_lines_out
         )
@@ -857,94 +834,89 @@ class RandomVibrationUI(SysIdEnvironmentUI):
             self.definition_widget.auto_abort_checkbox.setEnabled(True)
         self.show_specification()
 
-    def select_python_module(
-        self, clicked, filename=None, default=False
-    ):  # pylint: disable=unused-argument
-        """Loads a Python module using a dialog or the specified filename
+    # region Control law
+    def select_control_law(self, clicked=None):  # pylint: disable=unused-argument
+        """Opens the control law dialog and stores the selection if accepted"""
+        result, control_parameters = ControlModuleDialog.select_control_law(
+            CONTROL_FUNCTION_ARGUMENTS,
+            AbstractControlClass,
+            self.control_parameters,
+            parent=self.definition_widget,
+        )
+        if result:
+            self.set_control_parameters(control_parameters)
+
+    def set_default_control_parameters(self):
+        """Selects the default control law with its default parameter values"""
+        try:
+            control_law = getattr(
+                load_control_module(DEFAULT_CONTROL_SCRIPT), DEFAULT_CONTROL_FUNCTION
+            )
+            control_parameters = ControlParameters(
+                control_script=DEFAULT_CONTROL_SCRIPT,
+                control_object=DEFAULT_CONTROL_FUNCTION,
+                control_type=get_control_law_type(control_law),
+                control_parameters=default_control_parameters(control_law),
+            )
+        except Exception as e:  # pylint: disable=broad-exception-caught
+            self.display_error(e)
+            return
+        self.set_control_parameters(control_parameters)
+
+    def set_control_parameters(self, control_parameters: ControlParameters | None):
+        """Stores the control law selection and shows it in the definition widget
 
         Parameters
         ----------
-        clicked :
-            The clicked event that triggered the callback.
-        filename :
-            File name defining the Python module for bypassing the callback when
-            loading from a file (Default value = None).
-        default :
-            If True, loads the default control law module (Default value = False).
-
+        control_parameters : ControlParameters or None
+            The control law to use.  None, or an object with no control script,
+            clears the selection.
         """
-        if default:
-            filename = DEFAULT_CONTROL_SCRIPT
-        if filename is None:
-            filename, _ = QtWidgets.QFileDialog.getOpenFileName(
-                self.definition_widget,
-                "Select Python Module",
-                filter="Python Modules (*.py)",
-            )
-            if filename == "":
-                return
-        try:
-            self.python_control_module = load_control_module(filename)
-            functions = [
-                function
-                for function in inspect.getmembers(self.python_control_module)
-                if (
-                    inspect.isfunction(function[1])
-                    and not inspect.isgeneratorfunction(function[1])
-                    and len(inspect.signature(function[1]).parameters) >= 12
-                )
-                or (
-                    inspect.isclass(function[1])
-                    and not inspect.isabstract(function[1])
-                    and all(
-                        callable(getattr(function[1], method, None))
-                        for method in ["system_id_update", "control"]
-                    )
-                )
-            ]
-        except Exception as e:
-            self.display_error(e)
+        if control_parameters is None or not control_parameters.control_script:
+            control_parameters = None
+        self.control_parameters = control_parameters
+        if control_parameters is None:
+            self.log("Control law cleared")
+            self.definition_widget.control_script_display.setText("")
+            self.definition_widget.control_law_display.setText("")
+            self.definition_widget.control_type_display.setText("")
+            self.definition_widget.control_parameters_display.setPlainText("")
             return
         self.log(
-            f"Loaded module {self.python_control_module.__name__} with "
-            f"functions {[function[0] for function in functions]}"
+            f"Control law set to {control_parameters.control_object} from "
+            f"{control_parameters.control_script}"
         )
-        self.definition_widget.control_function_input.clear()
-        self.definition_widget.control_script_file_path_input.setText(filename)
-        for function in functions:
-            self.definition_widget.control_function_input.addItem(function[0])
-        if filename == DEFAULT_CONTROL_SCRIPT:
-            function_index = self.definition_widget.control_function_input.findText(
-                DEFAULT_CONTROL_FUNCTION
+        control_type = control_parameters.control_type
+        self.definition_widget.control_script_display.setText(
+            control_parameters.control_script
+        )
+        self.definition_widget.control_law_display.setText(
+            control_parameters.control_object or ""
+        )
+        self.definition_widget.control_type_display.setText(
+            CONTROL_FUNCTION_TYPE_NAMES.get(control_type, "")
+        )
+        # One "name = value" line per parameter, showing Enum members by name
+        self.definition_widget.control_parameters_display.setPlainText(
+            "\n".join(
+                f"{name} = {getattr(value, 'name', value)}"
+                for name, value in (control_parameters.control_parameters or {}).items()
             )
-            if function_index >= 0:
-                self.definition_widget.control_function_input.setCurrentIndex(
-                    function_index
-                )
-        self.update_control_function_type()
+        )
 
-    def update_control_function_type(self):
-        """Detects and displays the type of the selected control law"""
-        self.control_function_type = None
-        self.definition_widget.control_function_type_display.setText("")
-        if self.python_control_module is None:
-            return
-        try:
-            function = getattr(
-                self.python_control_module,
-                self.definition_widget.control_function_input.itemText(
-                    self.definition_widget.control_function_input.currentIndex()
-                ),
-            )
-        except AttributeError:
-            return
-        try:
-            self.control_function_type = get_control_law_type(function)
-        except RattlesnakeError:
-            return  # Generator control laws are no longer supported
-        self.definition_widget.control_function_type_display.setText(
-            CONTROL_FUNCTION_TYPE_NAMES[self.control_function_type]
-        )
+    def get_control_module(self):
+        """Returns the module containing the selected control law
+
+        The module is cached so that reinitializing the environment with the
+        same script reuses the same classes.
+        """
+        script = self.control_parameters.control_script
+        if self.python_control_module is None or self.python_control_script != script:
+            self.python_control_module = load_control_module(script)
+            self.python_control_script = script
+        return self.python_control_module
+
+    # endregion
 
     def specification_selector_unit(self, selector_index):
         """Engineering unit of the control channel at a specification row/column index"""

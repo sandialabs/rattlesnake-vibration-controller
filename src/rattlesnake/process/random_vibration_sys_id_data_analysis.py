@@ -169,6 +169,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                 self.environment_metadata.frames_in_cpsd,  # Total number of frames
                 self.last_response_cpsd,  # Last Control Response for Error Correction
                 self.last_drive_cpsd,  # Last Control Excitation for Drive-based control
+                **self._control_parameters,  # Extra arguments declared by the control law
             )
         elif self._control_type == ControlLawType.INTERACTIVE_CLASS:
             control_class = getattr(module, control_script_data.control_object)
@@ -182,6 +183,7 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                 self.environment_metadata.frames_in_cpsd,  # Total number of frames
                 self.last_response_cpsd,  # Last Control Response for Error Correction
                 self.last_drive_cpsd,  # Last Control Excitation for Drive-based control
+                **self._control_parameters,  # Extra arguments declared by the control law
             )
             self.last_interactive_parameters = None
             self.has_sent_interactive_control_transfer_function_results = False
@@ -192,6 +194,11 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
     def _control_type(self) -> ControlLawType:
         """The type of the environment's control law"""
         return self.environment_metadata.control_script_data.control_type
+
+    @property
+    def _control_parameters(self) -> dict:
+        """Extra arguments passed to the control law as keyword arguments"""
+        return self.environment_metadata.control_script_data.control_parameters or {}
 
     def _control_sysid_data(self) -> SysIdDataPackage:
         """Returns the system identification data to hand to a control class.
@@ -272,20 +279,20 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                 return
         else:  # Function
             output_cpsd = self.control_function(
-                self.environment_metadata.specification_cpsd_matrix,  # Specifications
-                self.environment_metadata.specification_warning_matrix,  # Warning levels
-                self.environment_metadata.specification_abort_matrix,  # Abort Levels
-                self.sysid_data.sysid_frf,  # Transfer Functions
-                self.sysid_data.sysid_response_noise,  # Noise levels and correlation
-                self.sysid_data.sysid_reference_noise,  # from the system identification
-                self.sysid_data.sysid_response_cpsd,  # Response levels and correlation
-                self.sysid_data.sysid_reference_cpsd,  # from the system identification
-                self.sysid_data.sysid_coherence,  # Coherence from the system identification
-                self.parameters.sysid_averages,  # Number of frames in the CPSD
-                self.parameters.sysid_averages,  # Total number of frames
-                self.environment_metadata.control_script_data.control_parameters,  # Extra parameters
-                None,  # Last Control Response for Error Correction
-                None,  # Last Control Excitation for Drive-based control
+                specification=self.environment_metadata.specification_cpsd_matrix,
+                warning_levels=self.environment_metadata.specification_warning_matrix,
+                abort_levels=self.environment_metadata.specification_abort_matrix,
+                transfer_function=self.sysid_data.sysid_frf,
+                noise_response_cpsd=self.sysid_data.sysid_response_noise,
+                noise_reference_cpsd=self.sysid_data.sysid_reference_noise,
+                sysid_response_cpsd=self.sysid_data.sysid_response_cpsd,
+                sysid_reference_cpsd=self.sysid_data.sysid_reference_cpsd,
+                multiple_coherence=self.sysid_data.sysid_coherence,
+                frames=self.parameters.sysid_averages,
+                total_frames=self.parameters.sysid_averages,
+                last_response_cpsd=None,  # No control response yet
+                last_output_cpsd=None,  # No control excitation yet
+                **self._control_parameters,  # Extra arguments declared by the control law
             )
         response_cpsd = (
             self.sysid_data.sysid_frf
@@ -467,20 +474,20 @@ class RandomVibrationDataAnalysisProcess(SysIDAnalysisProcess):
                 )
             else:  # Function
                 output_cpsd = self.control_function(
-                    self.environment_metadata.specification_cpsd_matrix,  # Specifications
-                    self.environment_metadata.specification_warning_matrix,  # Warning levels
-                    self.environment_metadata.specification_abort_matrix,  # Abort Levels
-                    control_frf,  # Transfer Functions
-                    self.sysid_data.sysid_response_noise,  # Noise levels and correlation
-                    self.sysid_data.sysid_reference_noise,  # from the system identification
-                    self.sysid_data.sysid_response_cpsd,  # Response levels and correlation
-                    self.sysid_data.sysid_reference_cpsd,  # from the system identification
-                    control_coherence,  # Coherence
-                    self.frames,  # Number of frames in the CPSD
-                    self.environment_metadata.frames_in_cpsd,  # Total number of frames
-                    self.environment_metadata.control_script_data.control_parameters,  # Extra parameters
-                    self.last_response_cpsd,  # Last Control Response for Error Correction
-                    self.last_drive_cpsd,  # Last Control Excitation for Drive-based control
+                    specification=self.environment_metadata.specification_cpsd_matrix,
+                    warning_levels=self.environment_metadata.specification_warning_matrix,
+                    abort_levels=self.environment_metadata.specification_abort_matrix,
+                    transfer_function=control_frf,
+                    noise_response_cpsd=self.sysid_data.sysid_response_noise,
+                    noise_reference_cpsd=self.sysid_data.sysid_reference_noise,
+                    sysid_response_cpsd=self.sysid_data.sysid_response_cpsd,
+                    sysid_reference_cpsd=self.sysid_data.sysid_reference_cpsd,
+                    multiple_coherence=control_coherence,
+                    frames=self.frames,
+                    total_frames=self.environment_metadata.frames_in_cpsd,
+                    last_response_cpsd=self.last_response_cpsd,
+                    last_output_cpsd=self.last_drive_cpsd,
+                    **self._control_parameters,  # Extra arguments declared by the control law
                 )
             self.log(
                 f"RMS Outputs from Control \n  "

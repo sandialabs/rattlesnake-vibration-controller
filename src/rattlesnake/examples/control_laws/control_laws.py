@@ -47,9 +47,10 @@ def pseudoinverse_control(specification, # Specifications
                           multiple_coherence, # Coherence from the system identification
                           frames, # Number of frames in the CPSD and FRF matrices
                           total_frames, # Total frames that could be in the CPSD and FRF matrices
-                          extra_parameters = None, # Extra parameters for the control law
                           last_response_cpsd = None, # Last Control Response for Error Correction
                           last_output_cpsd = None, # Last Control Excitation for Drive-based control
+                          *, # Extra arguments after * are set in the control law selector
+                          rcond: float = 1e-15, # Singular value cutoff for the pseudoinverse
                           ):
     """
     A control law that simply performs a pseudoinverse on the transfer function
@@ -112,11 +113,6 @@ def pseudoinverse_control(specification, # Specifications
     total_frames : int
         Specifies the number of frames specified to be used in the system
         identification estimate.
-    extra_parameters : dict, optional
-        A dictionary of any optional parameters the control law may need to
-        use, entered as key=value pairs in the control parameters.  This
-        control law reads "rcond", the singular value cutoff for the
-        pseudoinverse.  The default is an empty dictionary.
     last_response_cpsd : np.ndarray, optional
         The CPSD measured from the control channels during the vibration
         control.  Can be used to identify signal to noise ratio in the
@@ -132,6 +128,10 @@ def pseudoinverse_control(specification, # Specifications
         (num_frequencies x num_excitation_channels x num_excitation_channels).
         If it is the first time through the control, and there is no previously
         measured excitation, this will be None.
+    rcond : float, optional
+        Singular value cutoff for the pseudoinverse.  This is a keyword-only
+        argument, so the control law selector shows it as a parameter and the
+        environment passes it as a keyword argument.  The default is 1e-15.
     
     Returns
     -------
@@ -140,7 +140,6 @@ def pseudoinverse_control(specification, # Specifications
         (num_frequencies x num_excitation_channels x num_excitation_channels)
     
     """
-    rcond = float((extra_parameters or {}).get('rcond', 1e-15))
     # Invert the transfer function using the pseudoinverse
     tf_pinv = np.linalg.pinv(transfer_function,rcond)
     # Return the least squares solution for the new output CPSD
@@ -158,9 +157,10 @@ def match_trace_pseudoinverse(specification, # Specifications
                               multiple_coherence, # Coherence from the system identification
                               frames, # Number of frames in the CPSD and FRF matrices
                               total_frames, # Total frames that could be in the CPSD and FRF matrices
-                              extra_parameters = None, # Extra parameters for the control law
                               last_response_cpsd = None, # Last Control Response for Error Correction
                               last_output_cpsd = None, # Last Control Excitation for Drive-based control
+                              *, # Extra arguments after * are set in the control law selector
+                              rcond: float = 1e-15, # Singular value cutoff for the pseudoinverse
                               ):
     """
     A control law that initially performs a pseudoinverse on the transfer function
@@ -226,11 +226,6 @@ def match_trace_pseudoinverse(specification, # Specifications
     total_frames : int
         Specifies the number of frames specified to be used in the system
         identification estimate.
-    extra_parameters : dict, optional
-        A dictionary of any optional parameters the control law may need to
-        use, entered as key=value pairs in the control parameters.  This
-        control law reads "rcond", the singular value cutoff for the
-        pseudoinverse.  The default is an empty dictionary.
     last_response_cpsd : np.ndarray, optional
         The CPSD measured from the control channels during the vibration
         control.  Can be used to identify signal to noise ratio in the
@@ -246,6 +241,10 @@ def match_trace_pseudoinverse(specification, # Specifications
         (num_frequencies x num_excitation_channels x num_excitation_channels).
         If it is the first time through the control, and there is no previously
         measured excitation, this will be None.
+    rcond : float, optional
+        Singular value cutoff for the pseudoinverse.  This is a keyword-only
+        argument, so the control law selector shows it as a parameter and the
+        environment passes it as a keyword argument.  The default is 1e-15.
     
     Returns
     -------
@@ -254,7 +253,6 @@ def match_trace_pseudoinverse(specification, # Specifications
         (num_frequencies x num_excitation_channels x num_excitation_channels)
     
     """
-    rcond = float((extra_parameters or {}).get('rcond', 1e-15))
     # If it's the first time through, do the actual control
     if last_output_cpsd is None:
         # Invert the transfer function using the pseudoinverse
@@ -279,9 +277,10 @@ def buzz_control(specification, # Specifications
                  multiple_coherence, # Coherence from the system identification
                  frames, # Number of frames in the CPSD and FRF matrices
                  total_frames, # Total frames that could be in the CPSD and FRF matrices
-                 extra_parameters = None, # Extra parameters for the control law
                  last_response_cpsd = None, # Last Control Response for Error Correction
                  last_output_cpsd = None, # Last Control Excitation for Drive-based control
+                 *, # Extra arguments after * are set in the control law selector
+                 rcond: float = 1e-15, # Singular value cutoff for the pseudoinverse
                  ):
     """
     A control law that updates the coherence and phase of the specification
@@ -346,11 +345,6 @@ def buzz_control(specification, # Specifications
     total_frames : int
         Specifies the number of frames specified to be used in the system
         identification estimate.
-    extra_parameters : dict, optional
-        A dictionary of any optional parameters the control law may need to
-        use, entered as key=value pairs in the control parameters.  This
-        control law reads "rcond", the singular value cutoff for the
-        pseudoinverse.  The default is an empty dictionary.
     last_response_cpsd : np.ndarray, optional
         The CPSD measured from the control channels during the vibration
         control.  Can be used to identify signal to noise ratio in the
@@ -366,6 +360,10 @@ def buzz_control(specification, # Specifications
         (num_frequencies x num_excitation_channels x num_excitation_channels).
         If it is the first time through the control, and there is no previously
         measured excitation, this will be None.
+    rcond : float, optional
+        Singular value cutoff for the pseudoinverse.  This is a keyword-only
+        argument, so the control law selector shows it as a parameter and the
+        environment passes it as a keyword argument.  The default is 1e-15.
     
     Returns
     -------
@@ -374,7 +372,6 @@ def buzz_control(specification, # Specifications
         (num_frequencies x num_excitation_channels x num_excitation_channels)
     
     """
-    rcond = float((extra_parameters or {}).get('rcond', 1e-15))
     # Create a new specification using the autospectra from the original and
     # phase and coherence of the buzz_cpsd
     modified_spec = match_coherence_phase(specification,sysid_response_cpsd)

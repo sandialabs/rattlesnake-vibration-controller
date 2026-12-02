@@ -45,6 +45,7 @@ from rattlesnake.environment.random_vibration_sys_id_utilities import (
 from rattlesnake.control_laws.control_law_utilities import (
     ControlLawType,
     ControlParameters,
+    check_control_parameters,
     get_control_law_type,
     load_control_module,
     parse_control_parameter_entries,
@@ -100,6 +101,25 @@ from rattlesnake.user_interface.ui_utilities import UICommands
 CONTROL_TYPE = EnvironmentType.RANDOM
 DEFAULT_CONTROL_SCRIPT = "rattlesnake.control_laws.random_vibration_sys_id_control_law"
 DEFAULT_CONTROL_FUNCTION = "pseudoinverse_control"
+# Arguments the environment passes by keyword to every control law function.
+# Extra parameters are declared as keyword-only arguments (after "*") and are
+# passed with them as keyword arguments.  Class-based control laws inherit from
+# AbstractControlClass and declare their extras in __init__ in the same way.
+CONTROL_FUNCTION_ARGUMENTS = (
+    "specification",
+    "warning_levels",
+    "abort_levels",
+    "transfer_function",
+    "noise_response_cpsd",
+    "noise_reference_cpsd",
+    "sysid_response_cpsd",
+    "sysid_reference_cpsd",
+    "multiple_coherence",
+    "frames",
+    "total_frames",
+    "last_response_cpsd",
+    "last_output_cpsd",
+)
 
 
 # Integer codes stored in control_python_function_type by files saved before
@@ -484,6 +504,15 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
                 f"({control_script_data.control_type}) does not match what "
                 f"{control_script_data.control_object} actually is (detected type "
                 f"{actual_type}); reload the control script"
+            )
+
+        problems = check_control_parameters(
+            function, control_script_data.control_parameters
+        )
+        if problems:
+            raise RattlesnakeError(
+                f"{self.environment_name} control parameters do not match "
+                f"{control_script_data.control_object}: " + "; ".join(problems)
             )
 
     # endregion

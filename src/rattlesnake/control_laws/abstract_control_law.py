@@ -49,6 +49,16 @@ class AbstractControlClass(ABC):
     object as they are received.  All of these are exposed as read-only
     properties so subclasses can access them inside "system_id_update" and
     "control".
+
+    Extra parameters are declared as keyword-only arguments of the subclass's
+    __init__, with a type hint (int, float, str, bool, typing.Literal, or an
+    Enum) and usually a default.  The control law selector builds an input
+    widget for each one, and the environment passes the values as keyword
+    arguments.  For example::
+
+        def __init__(self, *args, rcond: float = 1e-15, **kwargs):
+            self.rcond = rcond
+            super().__init__(*args, **kwargs)
     """
 
     def __init__(
@@ -150,11 +160,6 @@ class AbstractControlClass(ABC):
         """Abort levels (2 x frequency lines x control channels) where the [0]
         index is the upper limit and the [1] index is the lower limit"""
         return self._environment_metadata_.specification_abort_matrix
-
-    @property
-    def control_parameters(self) -> dict:
-        """Extra control law parameters, as a dictionary of key/value pairs"""
-        return self._environment_metadata_.control_script_data.control_parameters or {}
 
     @property
     def frequencies(self) -> np.ndarray:
