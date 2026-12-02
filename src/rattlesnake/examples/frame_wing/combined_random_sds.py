@@ -121,7 +121,7 @@ def build_combined_controller(
         cpsd_overlap=0.5,
         percent_lines_out=10.0,
         allow_automatic_aborts=False,
-        control_python_script="rattlesnake.environment.random_vibration_sys_id_control_law",
+        control_python_script="rattlesnake.control_laws.random_vibration_sys_id_control_law",
         control_python_function="buzz_control",
         control_python_function_type=0,
         control_python_function_parameters="",
@@ -214,7 +214,7 @@ def build_combined_controller(
     )
 
     control_parameters = ControlParameters(
-        control_script="rattlesnake.environment.sds_sys_id_control_law",
+        control_script="rattlesnake.control_laws.sds_sys_id_control_law",
         control_object="default_control_law",
         control_type=ControlLawType.FUNCTION,
         control_parameters={},

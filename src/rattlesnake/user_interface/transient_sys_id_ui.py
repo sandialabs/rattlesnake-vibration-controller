@@ -24,7 +24,7 @@ from rattlesnake.environment.transient_sys_id_environment import (
     TransientMetadata,
     TransientInstructions,
 )
-from rattlesnake.environment.abstract_interactive_control_law import (  # noqa: E402 pylint: disable=wrong-import-position
+from rattlesnake.control_laws.abstract_interactive_control_law import (  # noqa: E402 pylint: disable=wrong-import-position
     AbstractControlLawComputation,
     ControlLawUICommands,
 )

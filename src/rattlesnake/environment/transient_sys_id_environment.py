@@ -53,14 +53,14 @@ from rattlesnake.environment.abstract_environment import (
     EnvironmentInstructions,
     EnvironmentCommands,
 )
-from rattlesnake.environment.abstract_interactive_control_law import (
+from rattlesnake.control_laws.abstract_interactive_control_law import (
     AbstractControlLawComputation,
 )
 from rattlesnake.environment.abstract_sysid_environment import (
     SysIdEnvironment,
     SysIdEnvironmentMetadata,
 )
-from rattlesnake.environment.abstract_interactive_control_law import ControlLawCommands
+from rattlesnake.control_laws.abstract_interactive_control_law import ControlLawCommands
 
 from rattlesnake.process.abstract_sysid_data_analysis import (
     SysIdDataAnalysisCommands,
@@ -87,7 +87,7 @@ from rattlesnake.user_interface.ui_utilities import UICommands
 
 # %% Global Variables
 CONTROL_TYPE = EnvironmentType.TRANSIENT
-DEFAULT_CONTROL_SCRIPT = "rattlesnake.environment.transient_sys_id_control_law"
+DEFAULT_CONTROL_SCRIPT = "rattlesnake.control_laws.transient_sys_id_control_law"
 DEFAULT_CONTROL_FUNCTION = "pseudoinverse_control"
 BUFFER_SIZE_SAMPLES_PER_READ_MULTIPLIER = 2
 
