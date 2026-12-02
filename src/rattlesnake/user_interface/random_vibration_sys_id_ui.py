@@ -12,7 +12,7 @@ from qtpy.QtCore import Qt, QTimer
 from qtpy.QtGui import QColor
 
 from rattlesnake.engine import RattlesnakeController
-from rattlesnake.environment.abstract_interactive_control_law import (
+from rattlesnake.control_laws.abstract_interactive_control_law import (
     AbstractControlLawComputation,
     ControlLawUICommands,
 )

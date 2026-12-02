@@ -43,7 +43,7 @@ import scipy.signal as sig
 from rattlesnake.environment.random_vibration_sys_id_utilities import (
     load_specification,
 )
-from rattlesnake.environment.abstract_interactive_control_law import (
+from rattlesnake.control_laws.abstract_interactive_control_law import (
     AbstractControlLawComputation,
 )
 from rattlesnake.environment.environment_utilities import (
@@ -68,7 +68,7 @@ from rattlesnake.utilities import (
     worksheet_cell_str,
     _direction_map,
 )
-from rattlesnake.environment.abstract_interactive_control_law import ControlLawCommands
+from rattlesnake.control_laws.abstract_interactive_control_law import ControlLawCommands
 from rattlesnake.process.data_collector import (
     Acceptance,
     AcquisitionType,
@@ -96,7 +96,7 @@ from rattlesnake.process.spectral_processing import (
 from rattlesnake.user_interface.ui_utilities import UICommands
 
 CONTROL_TYPE = EnvironmentType.RANDOM
-DEFAULT_CONTROL_SCRIPT = "rattlesnake.environment.random_vibration_sys_id_control_law"
+DEFAULT_CONTROL_SCRIPT = "rattlesnake.control_laws.random_vibration_sys_id_control_law"
 DEFAULT_CONTROL_FUNCTION = "pseudoinverse_control"
 
 

@@ -81,7 +81,7 @@ from rattlesnake.user_interface.ui_utilities import UICommands
 
 # %% Global Variables
 CONTROL_TYPE = EnvironmentType.SINE
-DEFAULT_CONTROL_SCRIPT = "rattlesnake.environment.sine_sys_id_control_law"
+DEFAULT_CONTROL_SCRIPT = "rattlesnake.control_laws.sine_sys_id_control_law"
 DEFAULT_CONTROL_CLASS = "DefaultSineControlLaw"
 MAXIMUM_SAMPLES_TO_PLOT = 1000000
 

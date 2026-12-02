@@ -34,7 +34,7 @@ from rattlesnake.process.abstract_sysid_data_analysis import (
     SysIdDataAnalysisCommands,
     SysIdMetadata,
 )
-from rattlesnake.environment.abstract_interactive_control_law import ControlLawCommands
+from rattlesnake.control_laws.abstract_interactive_control_law import ControlLawCommands
 from rattlesnake.utilities import (
     GlobalCommands,
     VerboseMessageQueue,
