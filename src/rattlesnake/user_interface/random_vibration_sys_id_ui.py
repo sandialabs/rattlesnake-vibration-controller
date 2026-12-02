@@ -13,13 +13,13 @@ from qtpy.QtGui import QColor
 
 from rattlesnake.engine import RattlesnakeController
 from rattlesnake.control_laws.abstract_interactive_control_law import (
-    AbstractControlLawComputation,
     ControlLawUICommands,
 )
 from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.environment.random_vibration_sys_id_environment import (
     DEFAULT_CONTROL_FUNCTION,
     DEFAULT_CONTROL_SCRIPT,
+    detect_control_function_type,
     RandomVibrationCommands,
     RandomVibrationMetadata,
     RandomVibrationUICommands,
@@ -46,6 +46,7 @@ from rattlesnake.user_interface.ui_utilities import (
 from rattlesnake.utilities import (
     _direction_map,
     DIRECTORY,
+    RattlesnakeError,
     load_control_module,
 )
 
@@ -889,22 +890,10 @@ class RandomVibrationUI(SysIdEnvironmentUI):
                 )
                 or (
                     inspect.isclass(function[1])
+                    and not inspect.isabstract(function[1])
                     and all(
-                        [
-                            (
-                                method in function[1].__dict__
-                                and not (
-                                    hasattr(
-                                        function[1].__dict__[method],
-                                        "__isabstractmethod__",
-                                    )
-                                    and function[1]
-                                    .__dict__[method]
-                                    .__isabstractmethod__
-                                )
-                            )
-                            for method in ["system_id_update", "control"]
-                        ]
+                        callable(getattr(function[1], method, None))
+                        for method in ["system_id_update", "control"]
                     )
                 )
             ]
@@ -944,16 +933,10 @@ class RandomVibrationUI(SysIdEnvironmentUI):
             )
         except AttributeError:
             return
-        if inspect.isgeneratorfunction(function):
+        try:
+            self.control_function_type = detect_control_function_type(function)
+        except RattlesnakeError:
             return  # Generator control laws are no longer supported
-        if inspect.isclass(function) and issubclass(
-            function, AbstractControlLawComputation
-        ):
-            self.control_function_type = 3
-        elif inspect.isclass(function):
-            self.control_function_type = 2
-        else:
-            self.control_function_type = 0
         self.definition_widget.control_function_type_display.setText(
             CONTROL_FUNCTION_TYPE_NAMES[self.control_function_type]
         )

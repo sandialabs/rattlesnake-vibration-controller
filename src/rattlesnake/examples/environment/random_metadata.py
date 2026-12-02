@@ -33,7 +33,7 @@ def worksheet_random_metadata(hardware_metadata):
         "rattlesnake.control_laws.random_vibration_sys_id_control_law"
     )
     metadata.control_python_function = "buzz_control"
-    metadata.control_python_function_type = 0
+    metadata.control_python_function_type = 2
     metadata.control_python_function_parameters = ""
     (
         metadata.specification_frequency_lines,
@@ -57,6 +57,7 @@ def netcdf_random_metadata(hardware_metadata):
     metadata.control_python_script = (
         "rattlesnake.control_laws.random_vibration_sys_id_control_law"
     )
+    metadata.control_python_function_type = 2
 
     return metadata
 
@@ -83,7 +84,7 @@ def manual_random_metadata(hardware_metadata, **overrides):
         "rattlesnake.control_laws.random_vibration_sys_id_control_law"
     )
     control_python_function = "buzz_control"
-    control_python_function_type = 0
+    control_python_function_type = 2
     control_python_function_parameters = ""
     control_channel_indices = [0, 1, 2]
     output_channel_indices = [12, 13, 14, 15, 16, 17, 18, 19, 20]

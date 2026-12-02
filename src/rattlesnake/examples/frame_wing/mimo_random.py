@@ -88,7 +88,7 @@ def build_mimo_random_controller(threaded=False):
         allow_automatic_aborts=False,
         control_python_script="rattlesnake.control_laws.random_vibration_sys_id_control_law",
         control_python_function="buzz_control",
-        control_python_function_type=0,
+        control_python_function_type=2,
         control_python_function_parameters="",
         control_channel_indices=[
             index

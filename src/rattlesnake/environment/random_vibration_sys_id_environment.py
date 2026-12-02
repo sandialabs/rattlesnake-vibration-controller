@@ -100,6 +100,27 @@ DEFAULT_CONTROL_SCRIPT = "rattlesnake.control_laws.random_vibration_sys_id_contr
 DEFAULT_CONTROL_FUNCTION = "pseudoinverse_control"
 
 
+def detect_control_function_type(function) -> int:
+    """Returns the control_python_function_type of a control law object.
+
+    Returns 0 for a function, 2 for a class, and 3 for an interactive class
+    inheriting from AbstractControlLawComputation.  Raises RattlesnakeError
+    for a generator function, which is no longer supported.
+    """
+    if inspect.isgeneratorfunction(function):
+        raise RattlesnakeError(
+            f"Control function {getattr(function, '__name__', function)} is a "
+            "generator; generator control laws are no longer supported"
+        )
+    if inspect.isclass(function) and issubclass(
+        function, AbstractControlLawComputation
+    ):
+        return 3
+    if inspect.isclass(function):
+        return 2
+    return 0
+
+
 # region Commands
 class RandomVibrationCommands(EnvironmentCommands):
     """Valid random vibration commands"""
@@ -452,25 +473,12 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
                 f"named {self.control_python_function}"
             )
 
-        if inspect.isgeneratorfunction(function):
+        if not callable(function):
             raise RattlesnakeError(
                 f"{self.environment_name} control function "
-                f"{self.control_python_function} is a generator; "
-                "generator control laws are no longer supported"
+                f"{self.control_python_function} is not callable"
             )
-        if inspect.isclass(function) and issubclass(
-            function, AbstractControlLawComputation
-        ):
-            actual_type = 3
-        elif inspect.isclass(function):
-            actual_type = 2
-        else:
-            if not callable(function):
-                raise RattlesnakeError(
-                    f"{self.environment_name} control function "
-                    f"{self.control_python_function} is not callable"
-                )
-            actual_type = 0
+        actual_type = detect_control_function_type(function)
 
         if actual_type != self.control_python_function_type:
             raise RattlesnakeError(
@@ -675,6 +683,20 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
         control_python_script = netcdf_group_handle.control_python_script
         control_python_function = netcdf_group_handle.control_python_function
         control_python_function_type = netcdf_group_handle.control_python_function_type
+        # Re-detect the type from the script, since a control law may have changed
+        # type since the file was saved (e.g. the default control laws changed
+        # from functions to classes).  Keep the stored type if it can't be loaded.
+        try:
+            control_python_function_type = detect_control_function_type(
+                getattr(
+                    load_control_module(control_python_script),
+                    control_python_function,
+                )
+            )
+        except RattlesnakeError:
+            raise
+        except Exception:  # pylint: disable=broad-exception-caught
+            pass
         control_python_function_parameters = (
             netcdf_group_handle.control_python_function_parameters
         )
@@ -957,20 +979,7 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
         if control_python_script:
             python_control_module = load_control_module(control_python_script)
             function = getattr(python_control_module, control_python_function)
-            control_python_function_type = None
-            if inspect.isgeneratorfunction(function):
-                raise RattlesnakeError(
-                    f"Control function {control_python_function} is a generator; "
-                    "generator control laws are no longer supported"
-                )
-            if inspect.isclass(function) and issubclass(
-                function, AbstractControlLawComputation
-            ):
-                control_python_function_type = 3
-            elif inspect.isclass(function):
-                control_python_function_type = 2
-            else:
-                control_python_function_type = 0
+            control_python_function_type = detect_control_function_type(function)
         else:
             control_python_function_type = None
 
