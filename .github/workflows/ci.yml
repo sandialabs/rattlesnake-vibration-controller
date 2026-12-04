@@ -61,8 +61,14 @@ jobs:
         id: filter
         with:
           list-files: shell
-          # Allowing base only can let a bug sneak in.
-          # base: ${{ github.event.before }} # Compare the current commit with the previous one to see what changed
+          # Pull requests ignore base and use the pull request's own diff.
+          # A push to main or dev compares against the commit before the push.
+          # A push to any other branch compares against where it split from dev,
+          # since feature branches start from dev.  Without base, the default
+          # branch (main) is used, and main can lag dev by hundreds of files (#125).
+          # Do not use github.event.before: it is all zeros on a new branch's
+          # first push and can be missing after a force push.
+          base: ${{ github.ref_name == 'main' && 'main' || 'dev' }}
           filters: |
             docs:
               - 'documentation/**'
