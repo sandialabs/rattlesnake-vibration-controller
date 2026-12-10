@@ -53,7 +53,6 @@ from rattlesnake.utilities import (
     GlobalCommands,
     VerboseMessageQueue,
     flush_queue,
-    save_rattlesnake_to_netcdf,
 )
 from rattlesnake.hardware.abstract_hardware import HardwareMetadata
 from ..process.data_collector import (  # noqa # pylint: disable=wrong-import-position
@@ -64,6 +63,10 @@ from ..process.data_collector import (  # noqa # pylint: disable=wrong-import-po
     TriggerSlope,
     Window,
     data_collector_process,
+)
+from ..process.modal_streaming import (  # noqa # pylint: disable=wrong-import-position
+    ModalStreamingCommands,
+    modal_streaming_process,
 )
 from ..process.signal_generation_process import (  # noqa # pylint: disable=wrong-import-position
     SignalGenerationCommands,
@@ -1006,6 +1009,11 @@ class ModalQueues:
             mp.Queue(),
             environment_name + " Signal Generation Command Queue",
         )
+        self.streaming_command_queue = VerboseMessageQueue(
+            log_file_queue,
+            mp.Queue(),
+            environment_name + " Modal Streaming Command Queue",
+        )
 
 
 # endregion
@@ -1046,7 +1054,8 @@ class ModalEnvironment(Environment):
         self.siggen_shutdown_achieved = False
         self.collector_shutdown_achieved = False
         self.spectral_shutdown_achieved = False
-        self.netcdf_dataset = None
+        self.streaming_shutdown_achieved = False
+        self.saving = False
         self.shutdown_recheck_timer = None
 
         # Map commands
@@ -1056,7 +1065,7 @@ class ModalEnvironment(Environment):
         self.map_command(
             ModalCommands.CHECK_FOR_COMPLETE_SHUTDOWN, self.check_for_shutdown
         )
-        self.map_command(DataCollectorCommands.TIME_FRAME, self.write_time_frame)
+        self.map_command(DataCollectorCommands.TIME_FRAME, self.stream_time_frame)
         self.map_command(
             SignalGenerationCommands.SHUTDOWN_ACHIEVED, self.siggen_shutdown_achieved_fn
         )
@@ -1066,6 +1075,10 @@ class ModalEnvironment(Environment):
         self.map_command(
             SpectralProcessingCommands.SHUTDOWN_ACHIEVED,
             self.spectral_shutdown_achieved_fn,
+        )
+        self.map_command(
+            ModalStreamingCommands.SHUTDOWN_ACHIEVED,
+            self.streaming_shutdown_achieved_fn,
         )
 
         self.set_ready()
@@ -1206,7 +1219,7 @@ class ModalEnvironment(Environment):
             response_transformation_matrix=None,
             reference_transformation_matrix=None,
             window_parameter_2=window_parameter,
-            write_time_data=self.netcdf_dataset is not None,
+            write_time_data=self.saving,
         )
 
     def get_spectral_processing_metadata(self) -> SpectralProcessingMetadata:
@@ -1269,91 +1282,6 @@ class ModalEnvironment(Environment):
 
     # endregion
 
-    # region Data Saving
-    def create_file(self, filename: str, override_table: dict):
-        """Creates the netCDF file that modal data will be saved to
-
-        Parameters
-        ----------
-        filename : str
-            Path to the netCDF file that will be created
-        override_table : dict
-            Maps channel index to the ``(node_number, node_direction)`` to save
-            in place of the values in the channel table
-        """
-        self.netcdf_dataset = nc4.Dataset(  # pylint: disable=no-member
-            filename, "w", format="NETCDF4", clobber=True
-        )
-        save_rattlesnake_to_netcdf(
-            self.netcdf_dataset,
-            self.hardware_metadata,
-            {self.environment_name: self.environment_metadata},
-        )
-
-        channel_group = self.netcdf_dataset.groups["channels"]
-        for index, (node_number, node_direction) in override_table.items():
-            channel_group.variables["node_number"][index] = str(node_number)
-            channel_group.variables["node_direction"][index] = str(node_direction)
-
-        group_handle = self.netcdf_dataset.groups[self.environment_name]
-        group_handle.createDimension("fft_lines", self.environment_metadata.fft_lines)
-        group_handle.createVariable(
-            "frf_data_real",
-            "f8",
-            ("fft_lines", "response_channels", "reference_channels"),
-        )
-        group_handle.createVariable(
-            "frf_data_imag",
-            "f8",
-            ("fft_lines", "response_channels", "reference_channels"),
-        )
-        group_handle.createVariable(
-            "coherence", "f8", ("fft_lines", "response_channels")
-        )
-        self.log(f"Saving modal data to {filename}")
-
-    def close_file(self):
-        """Closes the netCDF file that modal data is saved to, if one is open"""
-        if self.netcdf_dataset is not None:
-            self.netcdf_dataset.close()
-            self.netcdf_dataset = None
-
-    def write_time_frame(self, data):
-        """Writes an accepted measurement frame to the netCDF file
-
-        Parameters
-        ----------
-        data : tuple
-            A ``(frame, accepted)`` tuple as sent by the data collector
-        """
-        frame, accepted = data
-        if self.netcdf_dataset is None or not accepted:
-            return
-        num_timesteps = self.netcdf_dataset.dimensions["time_samples"].size
-        current_frame = num_timesteps // self.environment_metadata.samples_per_frame
-        if current_frame < self.environment_metadata.num_averages:
-            timesteps = slice(num_timesteps, None, None)
-            self.netcdf_dataset.variables["time_data"][:, timesteps] = frame
-
-    def write_spectral_data(self, frf, coherence):
-        """Writes the current FRF and coherence to the netCDF file
-
-        Parameters
-        ----------
-        frf : np.ndarray
-            Complex FRFs shaped frequency lines x responses x references
-        coherence : np.ndarray
-            Coherence shaped frequency lines x responses
-        """
-        if self.netcdf_dataset is None:
-            return
-        group_handle = self.netcdf_dataset.groups[self.environment_name]
-        group_handle.variables["frf_data_real"][:] = np.real(frf)
-        group_handle.variables["frf_data_imag"][:] = np.imag(frf)
-        group_handle.variables["coherence"][:] = coherence
-
-    # endregion
-
     # region Commands
     def start_environment(self, data: ModalInstructions):
         """Starts the environment
@@ -1369,12 +1297,23 @@ class ModalEnvironment(Environment):
         self.siggen_shutdown_achieved = False
         self.collector_shutdown_achieved = False
         self.spectral_shutdown_achieved = False
+        self.streaming_shutdown_achieved = False
 
-        # The file must exist before the collector is set up, because the
-        # collector only sends time frames here if there is a file to write to
-        self.close_file()
-        if data.save_filename:
-            self.create_file(data.save_filename, data.override_table)
+        # Set up the streaming
+        self.saving = bool(data.save_filename)
+        if self.saving:
+            self.queue_container.streaming_command_queue.put(
+                self.environment_name,
+                (
+                    ModalStreamingCommands.INITIALIZE,
+                    (
+                        data.save_filename,
+                        self.hardware_metadata,
+                        self.environment_metadata,
+                        data.override_table,
+                    ),
+                ),
+            )
 
         # Set up the collector
         self.queue_container.collector_command_queue.put(
@@ -1501,11 +1440,12 @@ class ModalEnvironment(Environment):
                     ),
                 )
             )
-            self.write_spectral_data(frf, coherence)
-            finished = (
-                self.netcdf_dataset is not None
-                and frames >= self.environment_metadata.num_averages
-            )
+            if self.saving:
+                self.queue_container.streaming_command_queue.put(
+                    self.environment_name,
+                    (ModalStreamingCommands.WRITE_SPECTRAL_DATA, (frf, coherence)),
+                )
+                finished = frames >= self.environment_metadata.num_averages
         else:
             time.sleep(WAIT_TIME)
         if finished:
@@ -1513,6 +1453,20 @@ class ModalEnvironment(Environment):
         else:
             self.queue_container.environment_command_queue.put(
                 self.environment_name, (ModalCommands.RUN_CONTROL, None)
+            )
+
+    def stream_time_frame(self, data):
+        """Passes accepted measurement frames on to the streaming process
+
+        Parameters
+        ----------
+        data : tuple
+            A ``(frame, accepted)`` tuple as sent by the data collector
+        """
+        frame, accepted = data
+        if accepted:
+            self.queue_container.streaming_command_queue.put(
+                self.environment_name, (ModalStreamingCommands.WRITE_TIME_FRAME, frame)
             )
 
     # endregion
@@ -1539,6 +1493,10 @@ class ModalEnvironment(Environment):
             this method
         """
         self.collector_shutdown_achieved = True
+        # There are no more time frames coming, so the file can be closed
+        self.queue_container.streaming_command_queue.put(
+            self.environment_name, (ModalStreamingCommands.FINALIZE, None)
+        )
 
     def spectral_shutdown_achieved_fn(self, data):  # pylint: disable=unused-argument
         """Sets the spectral processing shutdown flag to True
@@ -1550,6 +1508,17 @@ class ModalEnvironment(Environment):
             this method
         """
         self.spectral_shutdown_achieved = True
+
+    def streaming_shutdown_achieved_fn(self, data):  # pylint: disable=unused-argument
+        """Sets the streaming shutdown flag to True
+
+        Parameters
+        ----------
+        data : NoneType
+            Requred by the message/data data-passing strategy in Rattlesnake, but not needed by
+            this method
+        """
+        self.streaming_shutdown_achieved = True
 
     def check_for_shutdown(self, data):  # pylint: disable=unused-argument
         """Checks if all environment subprocesses have shut down successfully.
@@ -1564,11 +1533,10 @@ class ModalEnvironment(Environment):
             self.siggen_shutdown_achieved
             and self.collector_shutdown_achieved
             and self.spectral_shutdown_achieved
+            and self.streaming_shutdown_achieved
         ):
             self.log("Shutdown Achieved")
-            # The collector has shut down, so every time frame it sent is
-            # already written
-            self.close_file()
+            self.saving = False
             self.clear_active()
             self.queue_container.gui_update_queue.put(
                 (self.environment_name, (UICommands.ENVIRONMENT_ENDED, None))
@@ -1576,7 +1544,7 @@ class ModalEnvironment(Environment):
             # self.gui_update_queue.put((self.environment_name, (UICommands.ENVIRONMENT_ENDED, None)))
         else:
             # Recheck some time later. Use a timer rather than sleeping so that
-            # time frames can still be written while waiting.
+            # time frames can still be passed on while waiting.
             self.shutdown_recheck_timer = threading.Timer(
                 1.0, self.requeue_shutdown_check
             )
@@ -1612,7 +1580,7 @@ class ModalEnvironment(Environment):
         """
         self.log("Stopping Control")
         # Discard the run loop but keep everything else, as there may be time
-        # frames that still need to be written to the file
+        # frames that still need to be passed on to the streaming process
         pending_commands = flush_queue(self.queue_container.environment_command_queue)
         for message, message_data in pending_commands:
             if message is not ModalCommands.RUN_CONTROL:
@@ -1652,11 +1620,11 @@ class ModalEnvironment(Environment):
         """
         if self.shutdown_recheck_timer is not None:
             self.shutdown_recheck_timer.cancel()
-        self.close_file()
         for queue in [
             self.queue_container.spectral_command_queue,
             self.queue_container.signal_generation_command_queue,
             self.queue_container.collector_command_queue,
+            self.queue_container.streaming_command_queue,
         ]:
             queue.put(self.environment_name, (GlobalCommands.QUIT, None))
         return True
@@ -1765,6 +1733,19 @@ def modal_process(
     )
     collection_proc.start()
 
+    streaming_proc = new_process(
+        target=modal_streaming_process,
+        args=(
+            environment_name,
+            queue_container.streaming_command_queue,
+            queue_container.environment_command_queue,
+            queue_container.log_file_queue,
+            queue_container.gui_update_queue,
+            shutdown_event,
+        ),
+    )
+    streaming_proc.start()
+
     process_class = ModalEnvironment(
         environment_name,
         queue_name,
@@ -1775,8 +1756,6 @@ def modal_process(
         ready_event,
     )
     process_class.run(shutdown_event)
-    # The run loop can exit without calling quit if the shutdown event is set
-    process_class.close_file()
 
     # Rejoin all the processes
     process_class.log("Joining Subprocesses")
@@ -1786,6 +1765,8 @@ def modal_process(
     siggen_proc.join()
     process_class.log("Joining Data Collection")
     collection_proc.join()
+    process_class.log("Joining Modal Streaming")
+    streaming_proc.join()
 
 
 # endregion
