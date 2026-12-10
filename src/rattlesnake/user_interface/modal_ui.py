@@ -4,15 +4,10 @@ from glob import glob
 
 import numpy as np
 import scipy.signal as sig
-import netCDF4 as nc4
 from qtpy import QtWidgets, uic, QtCore
 
 from rattlesnake.engine import RattlesnakeController
-from rattlesnake.utilities import (
-    DIRECTORY,
-    load_python_module,
-    save_rattlesnake_to_netcdf,
-)
+from rattlesnake.utilities import DIRECTORY, load_python_module
 from rattlesnake.hardware.abstract_hardware import HardwareMetadata
 from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.environment.abstract_environment import EnvironmentMetadata
@@ -148,7 +143,6 @@ class ModalUI(EnvironmentUI):
         self.last_reference_cpsd = None
         self.last_condition = None
         self.acquiring = False
-        self.netcdf_handle = None
         self.override_table = {}
         self.reciprocal_responses = []
 
@@ -826,9 +820,14 @@ class ModalUI(EnvironmentUI):
                 widget.setChecked(False)
 
     def get_environment_instructions(self):
-        return ModalInstructions(self.environment_name)
+        filename = self.get_save_filename() if self.acquiring else None
+        return ModalInstructions(self.environment_name, filename, self.override_table)
 
     def set_environment_instructions(self, instructions):
+        self.acquiring = bool(instructions.save_filename)
+        if instructions.save_filename:
+            self.run_widget.data_file_selector.setText(instructions.save_filename)
+        self.override_table = instructions.override_table
         super().set_environment_instructions(instructions)
 
     # endregion
@@ -1284,29 +1283,6 @@ class ModalUI(EnvironmentUI):
         # print(corresponding_drive_responses)
         return corresponding_drive_responses
 
-    def create_netcdf4_file(self, filename):
-        self.netcdf_handle = nc4.Dataset(filename, "w", format="NETCDF4", clobber=True)
-        save_rattlesnake_to_netcdf(
-            self.netcdf_handle,
-            self.rattlesnake.hardware_metadata,
-            {self.environment_name: self.environment_metadata},
-        )  # This is scuffed but is an edge case
-        group_handle = self.netcdf_handle.groups[self.environment_name]
-        group_handle.createDimension("fft_lines", self.environment_metadata.fft_lines)
-        group_handle.createVariable(
-            "frf_data_real",
-            "f8",
-            ("fft_lines", "response_channels", "reference_channels"),
-        )
-        group_handle.createVariable(
-            "frf_data_imag",
-            "f8",
-            ("fft_lines", "response_channels", "reference_channels"),
-        )
-        group_handle.createVariable(
-            "coherence", "f8", ("fft_lines", "response_channels")
-        )
-
     def update_channel_names(self):
         """Updates channel names based on the override channel table"""
         self.channel_names = []
@@ -1331,32 +1307,35 @@ class ModalUI(EnvironmentUI):
             )
         self.run_widget.channel_display_area.channel_names = self.channel_names
 
+    def get_save_filename(self):
+        """Gets the file to save to, with the file increment added if requested"""
+        filename = self.run_widget.data_file_selector.text()
+        if filename and self.run_widget.autoincrement_checkbox.isChecked():
+            path, ext = os.path.splitext(filename)
+            index = len(glob(path + "*" + ext))
+            filename = path + f"_{index:04d}" + ext
+        return filename
+
     def preview_acquisition(self):
-        self.netcdf_handle = None
+        """Starts the environment without saving any data"""
+        self.acquiring = False
         self.start_environment()
 
     def start_control(self):
-        """Tells the environment process to start in acquisition mode"""
-        self.acquiring = True
-        # Create the output file
-        filename = self.run_widget.data_file_selector.text()
-        if filename == "":
+        """Starts the environment and has it save data to the selected file"""
+        if self.run_widget.data_file_selector.text() == "":
             error_message_qt(
                 "Invalid File", "Please select a file in which to store modal data"
             )
             return
-        if self.run_widget.autoincrement_checkbox.isChecked():
-            # Add the file increment
-            path, ext = os.path.splitext(filename)
-            index = len(glob(path + "*" + ext))
-            filename = path + f"_{index:04d}" + ext
-        self.create_netcdf4_file(filename)
+        self.acquiring = True
         self.start_environment()
 
     # endregion
 
     # region Commands
     def display_environment_ended(self):
+        self.acquiring = False
         self.run_widget.stop_test_button.setEnabled(False)
         self.run_widget.preview_test_button.setEnabled(True)
         self.run_widget.start_test_button.setEnabled(True)
@@ -1397,8 +1376,6 @@ class ModalUI(EnvironmentUI):
         return super().stop_environment_error(error)
 
     def stop_environment_ready(self):
-        if self.netcdf_handle:
-            self.netcdf_handle.close()  # Close out of file
         return super().stop_environment_ready()
 
     def update_gui(self, queue_data: tuple):
@@ -1467,14 +1444,6 @@ class ModalUI(EnvironmentUI):
                     widget = window.widget()
                     if widget.signal_selector.currentIndex() in [3, 4, 5, 6, 7]:
                         widget.update_data()
-                if self.acquiring and self.netcdf_handle is not None:
-                    group = self.netcdf_handle.groups[self.environment_name]
-                    group.variables["frf_data_real"][:] = np.real(self.last_frf)
-                    group.variables["frf_data_imag"][:] = np.imag(self.last_frf)
-                    group.variables["coherence"][:] = self.last_coherence
-                if self.acquiring and frames >= self.environment_metadata.num_averages:
-                    self.stop_environment()
-                    self.acquiring = False
             case DataCollectorUICommands.TIME_FRAME:
                 frame, accepted = data
                 self.run_widget.channel_display_area.last_frame = frame
@@ -1485,15 +1454,6 @@ class ModalUI(EnvironmentUI):
                     widget = window.widget()
                     if widget.signal_selector.currentIndex() not in [3, 4, 5, 6, 7]:
                         widget.update_data()
-                if self.netcdf_handle is not None and accepted:
-                    # Get current timestep
-                    num_timesteps = self.netcdf_handle.dimensions["time_samples"].size
-                    current_frame = (
-                        num_timesteps // self.environment_metadata.samples_per_frame
-                    )
-                    if current_frame < self.environment_metadata.num_averages:
-                        timesteps = slice(num_timesteps, None, None)
-                        self.netcdf_handle.variables["time_data"][:, timesteps] = frame
                 if self.environment_metadata.accept_type == "Manual" and not accepted:
                     self.run_widget.accept_average_button.setEnabled(True)
                     self.run_widget.reject_average_button.setEnabled(True)
