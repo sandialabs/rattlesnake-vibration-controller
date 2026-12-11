@@ -3,7 +3,9 @@ from rattlesnake.testing.builders import (
     initialize_rattlesnake_object,
     launch_temporary_rattlesnake_ui,
     UIEvent,
+    run_rattlesnake_with_lag,
 )
+from rattlesnake.testing.lag import LAG_PRESETS, LagSettings, simulate_lag
 from rattlesnake.testing.loading import (
     save_hardware_metadata_to_file,
     save_environment_metadata_to_file,
@@ -27,6 +29,11 @@ __all__ = [
     "initialize_rattlesnake_object",
     "launch_temporary_rattlesnake_ui",
     "UIEvent",
+    "run_rattlesnake_with_lag",
+    # Lag
+    "LAG_PRESETS",
+    "LagSettings",
+    "simulate_lag",
     # Loading
     "save_hardware_metadata_to_file",
     "save_environment_metadata_to_file",

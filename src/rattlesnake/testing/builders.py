@@ -11,6 +11,7 @@ from rattlesnake.user_interface.user_interface import (
     RattlesnakeUI,
 )
 from rattlesnake.examples.headless_example import build_example_rattlesnake_object
+from rattlesnake.testing.lag import LagSettings, simulate_lag
 
 
 # region Rattlesnake
@@ -156,6 +157,50 @@ def launch_temporary_rattlesnake_ui(
         if closeout_time:
             QtCore.QTimer.singleShot(int(closeout_time * 1000), rattlesnake_ui.close)
         app.exec_()
+
+
+def run_rattlesnake_with_lag(
+    build_function=test_example_rattlesnake_object,
+    lag: str | LagSettings = "moderate",
+    ui_event_list: list = (),
+    closeout_time: float = None,
+    *,
+    set_font_size: bool = True,
+    display_errors: bool = False,
+    **build_kwargs,
+) -> None:
+    """
+    Runs the rattlesnake UI as if it were on a slow computer, to expose race
+    conditions. Only use this with virtual hardware (see ``simulate_lag``).
+
+    For headless runs, use ``simulate_lag`` directly.
+
+    Parameters
+    ----------
+    build_function : Callable
+        Function that returns a RattlesnakeController. A function is needed
+        rather than an existing controller because lag is added to rattlesnake's
+        processes as they are started.
+    lag : str or LagSettings
+        "mild", "moderate", "severe" or custom settings.
+    ui_event_list : list[UIEvent]
+        The scripted actions to fire against the UI. Timestamps are not scaled
+        by the lag.
+    closeout_time : float
+        Time, in seconds, after which the UI will automatically close.
+    **build_kwargs
+        Passed through to ``build_function``, e.g.
+        ``hardware_type=HardwareType.SDYNPY_SYSTEM``.
+    """
+    with simulate_lag(lag):
+        with build_function(**build_kwargs) as rattlesnake:
+            launch_temporary_rattlesnake_ui(
+                rattlesnake,
+                ui_event_list,
+                closeout_time,
+                set_font_size=set_font_size,
+                display_errors=display_errors,
+            )
 
 
 # endregion
