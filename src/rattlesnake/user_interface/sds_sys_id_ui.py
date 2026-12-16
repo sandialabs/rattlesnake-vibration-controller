@@ -843,7 +843,7 @@ class SDSUI(SysIdEnvironmentUI):
             return True
         if annotation == str:
             return True
-        if issubclass(annotation, Enum):
+        if isinstance(annotation, type) and issubclass(annotation, Enum):
             return True
         return False
 
@@ -1037,7 +1037,7 @@ class SDSUI(SysIdEnvironmentUI):
     def create_widget_for_type(arg_type, default_value):
         if arg_type == int:
             widget = QtWidgets.QSpinBox()
-            widget.setMinimum(1000000)
+            widget.setMinimum(-1000000)
             widget.setMaximum(1000000)
             widget.setValue(default_value)
         elif arg_type == float:
@@ -1046,7 +1046,7 @@ class SDSUI(SysIdEnvironmentUI):
         elif arg_type == str:
             widget = QtWidgets.QTextEdit()
             widget.setText(default_value)
-        elif issubclass(arg_type, Enum):
+        elif isinstance(arg_type, type) and issubclass(arg_type, Enum):
             widget = QtWidgets.QComboBox()
             for e in arg_type:
                 widget.addItem(e.name, e)
@@ -1190,7 +1190,7 @@ class SDSUI(SysIdEnvironmentUI):
         elif self.definition_widget.manual_button.isChecked():
             num_rows = self.definition_widget.tone_table.rowCount()
             freq = np.empty(num_rows, "float")
-            for row in num_rows:
+            for row in range(num_rows):
                 freq[row] = self.definition_widget.tone_table.cellWidget(row, 0).value()
             tone_data = ToneParameters(ToneStrategy.MANUAL, freq)
         else:
@@ -1253,7 +1253,7 @@ class SDSUI(SysIdEnvironmentUI):
         else:
             num_rows = self.definition_widget.tone_table.rowCount()
             decay_data = np.empty(num_rows, "float")
-            for row in num_rows:
+            for row in range(num_rows):
                 decay_data[row] = self.definition_widget.tone_table.cellWidget(
                     row, 1
                 ).value()
