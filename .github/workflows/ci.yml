@@ -61,14 +61,15 @@ jobs:
         id: filter
         with:
           list-files: shell
-          # Pull requests ignore base and use the pull request's own diff.
+          # Pull requests use the pull request's own diff, so base is left empty
+          # for them; paths-filter would ignore it and log a warning.
           # A push to main or dev compares against the commit before the push.
           # A push to any other branch compares against where it split from dev,
           # since feature branches start from dev.  Without base, the default
           # branch (main) is used, and main can lag dev by hundreds of files (#125).
           # Do not use github.event.before: it is all zeros on a new branch's
           # first push and can be missing after a force push.
-          base: ${{ github.ref_name == 'main' && 'main' || 'dev' }}
+          base: ${{ github.event_name != 'pull_request' && (github.ref_name == 'main' && 'main' || 'dev') || '' }}
           filters: |
             docs:
               - 'documentation/**'
