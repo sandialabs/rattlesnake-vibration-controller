@@ -434,7 +434,11 @@ class NIDAQmxMetadata(HardwareMetadata):
         super().save_metadata_to_netcdf(netcdf_dataset)
 
         netcdf_dataset.task_trigger = self.task_trigger
-        netcdf_dataset.output_trigger_generator = self.output_trigger_generator
+        netcdf_dataset.output_trigger_generator = (
+            ""
+            if self.output_trigger_generator is None
+            else self.output_trigger_generator
+        )
 
     @classmethod
     def load_metadata_from_netcdf(cls, netcdf_dataset: nc4.Dataset):
@@ -448,7 +452,11 @@ class NIDAQmxMetadata(HardwareMetadata):
         ) = super().load_metadata_from_netcdf(netcdf_dataset)
 
         task_trigger = netcdf_dataset.task_trigger
-        output_trigger_generator = netcdf_dataset.output_trigger_generator
+        output_trigger_generator = (
+            None
+            if netcdf_dataset.output_trigger_generator is ""
+            else netcdf_dataset.output_trigger_generator
+        )
 
         return cls(
             channel_list,
