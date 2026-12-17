@@ -454,7 +454,7 @@ class NIDAQmxMetadata(HardwareMetadata):
         task_trigger = netcdf_dataset.task_trigger
         output_trigger_generator = (
             None
-            if netcdf_dataset.output_trigger_generator is ""
+            if netcdf_dataset.output_trigger_generator == ""
             else netcdf_dataset.output_trigger_generator
         )
 
