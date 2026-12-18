@@ -86,7 +86,7 @@ def page_footer_generate(*, metadata: ReportMetadata) -> str:
         '      <div style="font-size: 0.9em; opacity: 0.75;">'
         f"Generated {utc} from <code>{html.escape(metadata.ref_name)}</code>"
         f' at commit <a href="{html.escape(commit_url)}">'
-        f"<code>{html.escape(metadata.github_sha[:8])}</code></a>.</div>\n"
+        f"<code>{html.escape(metadata.github_sha[:7])}</code></a>.</div>\n"
     )
 
 

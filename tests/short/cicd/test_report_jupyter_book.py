@@ -187,7 +187,7 @@ def test_page_footer_generate() -> None:
     assert (
         "Generated 2024-03-24 12:00:00 UTC from <code>dev-preflight</code>"
         ' at commit <a href="https://github.com/owner/repo/commit/abc123456789">'
-        "<code>abc12345</code></a>." in footer
+        "<code>abc1234</code></a>." in footer
     )
 
 
