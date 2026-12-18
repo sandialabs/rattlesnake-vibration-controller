@@ -1,9 +1,9 @@
 {
-  "coverage": "26.5",
+  "coverage": "26.6",
   "color": "red",
   "pages_url": "https://sandialabs.github.io/rattlesnake-vibration-controller/dev/reports/coverage/",
   "workflow_url": "https://github.com/sandialabs/rattlesnake-vibration-controller/actions/workflows/ci.yml",
-  "run_id": "49889138938",
-  "artifact_url": "https://github.com/sandialabs/rattlesnake-vibration-controller/actions/runs/49889138938",
-  "timestamp": "2026-12-16T20:13:13Z"
+  "run_id": "50399851613",
+  "artifact_url": "https://github.com/sandialabs/rattlesnake-vibration-controller/actions/runs/50399851613",
+  "timestamp": "2026-12-18T22:45:09Z"
 }
