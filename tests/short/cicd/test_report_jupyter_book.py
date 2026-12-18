@@ -1,15 +1,34 @@
 """
 Tests for the Jupyter Book metadata reporter.
+
+Unit Tests
+----------
+test_generate_footer
+test_generate_footer_does_not_link_the_branch
+test_update_myst_file_success
+test_update_myst_file_no_footer
+test_main_success
+test_main_error
+test_page_footer_generate
+test_page_footer_generate_does_not_link_the_branch
+test_page_footer_write_replaces_placeholder
+test_page_footer_write_no_footer
+test_functions_require_keyword_arguments
 """
 
 import types
+from pathlib import Path
+
+import pytest
 
 # import pytest  # unused import
 
 from rattlesnake.cicd.report_jupyter_book import (
     generate_footer,
-    update_myst_file,
     main,
+    page_footer_generate,
+    page_footer_write,
+    update_myst_file,
 )
 from rattlesnake.cicd.utilities import ReportMetadata
 
@@ -97,6 +116,8 @@ def test_main_success(monkeypatch, capsys, tmp_path):
     myst_content = """
 site:
   parts:
+    footer: |
+      <div>Local build.</div>
     primary_sidebar_footer: |
       [Link](https://example.com)
 """
@@ -122,6 +143,10 @@ site:
     updated_content = myst_file.read_text()
     assert "Generated:<br>" in updated_content
     assert "&nbsp;&nbsp;2024-03-24 12:00:00 UTC<br>" in updated_content
+    assert (
+        "Generated 2024-03-24 12:00:00 UTC from <code>main</code>" in updated_content
+    )
+    assert "Local build." not in updated_content
 
 
 def test_main_error(monkeypatch, capsys):
@@ -141,3 +166,85 @@ def test_main_error(monkeypatch, capsys):
     assert exit_code == 1
     captured = capsys.readouterr()
     assert "[X] File Error:" in captured.out
+
+
+PAGE_FOOTER_METADATA = ReportMetadata(
+    timestamp="20240324_120000_UTC",
+    run_id="12345678",
+    ref_name="dev-preflight",
+    github_sha="abc123456789",
+    github_repo="owner/repo",
+)
+
+
+def test_page_footer_generate() -> None:
+    """The page footer reads "Generated <time> from <branch> at commit <sha>."."""
+    footer = page_footer_generate(metadata=PAGE_FOOTER_METADATA)
+
+    assert footer.startswith("      <div ")
+    assert footer.endswith("</div>\n")
+    assert "font-size: 0.9em;" in footer
+    assert (
+        "Generated 2024-03-24 12:00:00 UTC from <code>dev-preflight</code>"
+        ' at commit <a href="https://github.com/owner/repo/commit/abc123456789">'
+        "<code>abc12345</code></a>." in footer
+    )
+
+
+def test_page_footer_generate_does_not_link_the_branch() -> None:
+    """The branch is plain text, for the reason in the sidebar footer test."""
+    footer = page_footer_generate(metadata=PAGE_FOOTER_METADATA)
+
+    assert "/tree/" not in footer
+
+
+def test_page_footer_write_replaces_placeholder(tmp_path: Path) -> None:
+    """Only the footer body changes. The sidebar footer and comments stay."""
+    myst_content = """site:
+  parts:
+    # A comment above the footer.
+    footer: |
+      <div>Local build.</div>
+
+    primary_sidebar_footer: |
+      [Link](https://example.com)
+"""
+    myst_file = tmp_path / "myst.yml"
+    myst_file.write_text(myst_content)
+
+    page_footer_write(myst_file=str(myst_file), footer="      <div>CI build.</div>\n")
+
+    assert myst_file.read_text() == """site:
+  parts:
+    # A comment above the footer.
+    footer: |
+      <div>CI build.</div>
+    primary_sidebar_footer: |
+      [Link](https://example.com)
+"""
+
+
+def test_page_footer_write_no_footer(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A myst.yml without a footer part is left unchanged, with a warning."""
+    myst_content = """site:
+  parts:
+    primary_sidebar_footer: |
+      [Link](https://example.com)
+"""
+    myst_file = tmp_path / "myst.yml"
+    myst_file.write_text(myst_content)
+
+    page_footer_write(myst_file=str(myst_file), footer="      <div>CI build.</div>\n")
+
+    assert myst_file.read_text() == myst_content
+    assert "Warning: 'footer: |' not found" in capsys.readouterr().out
+
+
+def test_functions_require_keyword_arguments(tmp_path: Path) -> None:
+    """The page footer functions reject positional arguments."""
+    with pytest.raises(TypeError):
+        page_footer_generate(PAGE_FOOTER_METADATA)  # type: ignore[misc]
+    with pytest.raises(TypeError):
+        page_footer_write(str(tmp_path / "myst.yml"), "")  # type: ignore[misc]

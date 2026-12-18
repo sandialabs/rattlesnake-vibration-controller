@@ -3,10 +3,13 @@
 Jupyter Book Metadata Generator
 
 This module updates the Jupyter Book configuration file (myst.yml) with
-CI/CD metadata (timestamp, branch, commit hash).
+CI/CD metadata (timestamp, branch, commit hash). It writes the metadata in
+two places: a block in the primary sidebar footer, and a one-line footer at
+the bottom of every page.
 """
 
 import argparse
+import html
 
 from rattlesnake.cicd.utilities import (
     ReportMetadata,
@@ -54,6 +57,80 @@ def generate_footer(metadata: ReportMetadata) -> str:
         f"{indent}</div>\n"
         f"\n"
     )
+
+
+def page_footer_generate(*, metadata: ReportMetadata) -> str:
+    """
+    Construct the page footer for the ``footer`` part of myst.yml.
+
+    The footer reads "Generated <time> from <branch> at commit <sha>." It
+    matches the build footer of the dictk user guide and API docs. The
+    branch is plain text, not a link, for the reason given in
+    `generate_footer`.
+
+    Parameters
+    ----------
+    metadata : ReportMetadata
+        CI/CD metadata.
+
+    Returns
+    -------
+    str
+        The footer as one HTML line, indented for the ``footer: |`` block.
+    """
+    commit_url = (
+        f"https://github.com/{metadata.github_repo}/commit/{metadata.github_sha}"
+    )
+    utc = get_multiline_timestamp(metadata.timestamp)[1]
+    return (
+        '      <div style="font-size: 0.9em; opacity: 0.75;">'
+        f"Generated {utc} from <code>{html.escape(metadata.ref_name)}</code>"
+        f' at commit <a href="{html.escape(commit_url)}">'
+        f"<code>{html.escape(metadata.github_sha[:8])}</code></a>.</div>\n"
+    )
+
+
+def page_footer_write(*, myst_file: str, footer: str) -> None:
+    """
+    Replace the body of the ``footer: |`` part in myst.yml.
+
+    The committed body is a placeholder that reads "Local build." This
+    replaces every line of that body with ``footer``.
+
+    Parameters
+    ----------
+    myst_file : str
+        Path to myst.yml.
+    footer : str
+        The new body, indented for the ``footer: |`` block.
+    """
+    with open(myst_file, "r", encoding="utf-8") as f:
+        lines = f.readlines()
+
+    new_lines: list[str] = []
+    in_footer = False
+    footer_updated = False
+
+    for line in lines:
+        if in_footer:
+            if line.startswith("      ") or not line.strip():
+                continue
+            in_footer = False
+        if line.strip() == "footer: |":
+            new_lines.append(line)
+            new_lines.append(footer)
+            in_footer = True
+            footer_updated = True
+            continue
+        new_lines.append(line)
+
+    if not footer_updated:
+        print("Warning: 'footer: |' not found in myst.yml")
+        return
+
+    with open(myst_file, "w", encoding="utf-8") as f:
+        f.writelines(new_lines)
+    print("[OK] Successfully updated Jupyter Book page footer")
 
 
 def update_myst_file(myst_file: str, footer_md: str, debug: bool = False) -> None:
@@ -105,6 +182,10 @@ def generate_report(args: argparse.Namespace, metadata: ReportMetadata) -> None:
     extended_debug: bool = False
     # Suppress injection to see primary_sidebar_footer in myst.yml for testing
     update_myst_file(args.myst_file, footer_md, debug=extended_debug)
+    page_footer_write(
+        myst_file=args.myst_file,
+        footer=page_footer_generate(metadata=metadata),
+    )
 
 
 def parse_arguments() -> argparse.Namespace:

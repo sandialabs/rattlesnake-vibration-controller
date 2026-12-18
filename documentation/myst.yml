@@ -146,6 +146,11 @@ site:
     numbered_references: true
     hide_title_block: false
   parts:
+    # CI's docs_jupyter_book job replaces this placeholder with the time,
+    # branch, and commit of that build. A local build keeps the placeholder.
+    # See src/rattlesnake/cicd/report_jupyter_book.py.
+    footer: |
+      <div style="font-size: 0.9em; opacity: 0.75;">Local build.</div>
     primary_sidebar_footer: |
       [Github Repository](https://github.com/sandialabs/rattlesnake-vibration-controller)
 
