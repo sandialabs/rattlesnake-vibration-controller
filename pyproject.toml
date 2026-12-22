@@ -29,7 +29,9 @@ dependencies = [
   "numpy",
   "openpyxl",
   "packaging",
-  "PyQt5; sys_platform!='darwin'",
+  # PyQt5 5.15.12 (released 2026-12-22) segfaults on startup in CI on Linux and
+  # Windows (exit code 139). Remove this upper bound once a fixed release ships.
+  "PyQt5<5.15.12; sys_platform!='darwin'",
   "PyQt6; sys_platform=='darwin'",
   "pooch>=1.6",
   "pyqtgraph",
