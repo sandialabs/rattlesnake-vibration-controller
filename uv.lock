@@ -1867,7 +1867,7 @@ requires-dist = [
     { name = "packaging" },
     { name = "pooch", specifier = ">=1.6" },
     { name = "pylint", marker = "extra == 'dev'" },
-    { name = "pyqt5", marker = "sys_platform != 'darwin'" },
+    { name = "pyqt5", marker = "sys_platform != 'darwin'", specifier = "<5.15.12" },
     { name = "pyqt6", marker = "sys_platform == 'darwin'" },
     { name = "pyqtgraph" },
     { name = "pytest", marker = "extra == 'dev'" },
