@@ -23,6 +23,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 from __future__ import annotations
 
+import collections
 import importlib.util
 import multiprocessing.managers  # pylint: disable=unused-import
 import multiprocessing.synchronize  # pylint: disable=unused-import
@@ -899,14 +900,49 @@ def gui_queue_cleanup(
     Unit Tests
     ----------
     """
+    qsize_supported = True
     while not shutdown_event.wait(poll_interval):
         if gui_active_check():
             continue
+        if qsize_supported:
+            try:
+                while gui_update_queue.qsize() > max_queue_size:
+                    gui_update_queue.get_nowait()
+                continue
+            except (thqueue.Empty, mpqueue.Empty):
+                continue
+            except NotImplementedError:
+                # multiprocessing.Queue.qsize() is not implemented on macOS because
+                # sem_getvalue() is unavailable there; fall back to draining below.
+                qsize_supported = False
+        _trim_queue_without_qsize(gui_update_queue, max_queue_size)
+
+
+def _trim_queue_without_qsize(
+    gui_update_queue: mp.Queue | thqueue.Queue, max_queue_size: int
+) -> None:
+    """
+    Trim a queue to its newest ``max_queue_size`` items without calling ``qsize()``.
+
+    The queue is drained into a bounded deque, which discards the oldest items as it
+    fills, and the survivors are put back in their original order. This is only
+    called while no GUI is consuming the queue, so nothing competes for the items.
+
+    Parameters
+    ----------
+    gui_update_queue : mp.queues.Queue or queue.Queue
+        The queue to trim.
+    max_queue_size : int
+        The maximum number of items left in the queue.
+    """
+    kept: collections.deque = collections.deque(maxlen=max_queue_size)
+    while True:
         try:
-            while gui_update_queue.qsize() > max_queue_size:
-                gui_update_queue.get_nowait()
+            kept.append(gui_update_queue.get_nowait())
         except (thqueue.Empty, mpqueue.Empty):
-            continue
+            break
+    for item in kept:
+        gui_update_queue.put(item)
 
 
 # Maps a direction string (e.g. "X+", "-RY") to a signed integer direction, where 1-3
