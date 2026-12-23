@@ -109,13 +109,13 @@ jobs:
       matrix:
         # Full mode
         #   main/dev branch, PR targeting main/dev, manual 'full', or '[all tests]' in commit/PR title):
-        #   run on Linux, macOS, and Windows.
+        #   run on Linux and Windows (macOS runs in the separate pytest_macos job).
         # Fast mode (all other branches): ubuntu-latest only.
-        os: ${{ (github.ref_name == 'main' || github.ref_name == 'dev' || github.base_ref == 'main' || github.base_ref == 'dev' || github.event.inputs.test_level == 'full' || (github.event.head_commit && contains(github.event.head_commit.message, '[all tests]')) || (github.event.pull_request && contains(github.event.pull_request.title, '[all tests]'))) && fromJSON('["macos-latest","ubuntu-latest","windows-latest"]') || fromJSON('["ubuntu-latest"]') }}
+        os: ${{ (github.ref_name == 'main' || github.ref_name == 'dev' || github.base_ref == 'main' || github.base_ref == 'dev' || github.event.inputs.test_level == 'full' || (github.event.head_commit && contains(github.event.head_commit.message, '[all tests]')) || (github.event.pull_request && contains(github.event.pull_request.title, '[all tests]'))) && fromJSON('["ubuntu-latest","windows-latest"]') || fromJSON('["ubuntu-latest"]') }}
         # Full mode: test against Python 3.11 and 3.12. Fast mode: 3.12 only.
         python-version: ${{ (github.ref_name == 'main' || github.ref_name == 'dev' || github.base_ref == 'main' || github.base_ref == 'dev' || github.event.inputs.test_level == 'full' || (github.event.head_commit && contains(github.event.head_commit.message, '[all tests]')) || (github.event.pull_request && contains(github.event.pull_request.title, '[all tests]'))) && fromJSON('["3.11","3.12"]') || fromJSON('["3.12"]') }}
 
-    steps:
+    steps: &pytest_steps
 
       - name: Checkout code
         uses: actions/checkout@v6
@@ -165,6 +165,32 @@ jobs:
           fi
      
           python -m pytest -vs $TEST_PATHS
+
+  pytest_macos:
+    # macOS tests, kept out of pytest_matrix so they do not block deploy.
+    # GitHub's hosted macOS arm64 runners are often short on capacity; a job
+    # that is never acquired by a runner ends "cancelled" after about 15 min.
+    # continue-on-error covers test failures but not cancellation, so this
+    # job is also left out of deploy's needs. Ubuntu and Windows (in
+    # pytest_matrix) stay strict and still gate deploy.
+    needs: changes
+    # Full mode only (same conditions as the full matrix in pytest_matrix).
+    if: |
+      github.ref_name == 'main' ||
+      github.ref_name == 'dev' ||
+      github.base_ref == 'main' ||
+      github.base_ref == 'dev' ||
+      github.event.inputs.test_level == 'full' ||
+      (github.event.head_commit && contains(github.event.head_commit.message, '[all tests]')) ||
+      (github.event.pull_request && contains(github.event.pull_request.title, '[all tests]'))
+    runs-on: macos-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    # Same steps as pytest_matrix (YAML anchor defined there).
+    steps: *pytest_steps
 
   lint:
     needs: changes
