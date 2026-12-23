@@ -600,18 +600,23 @@ Triggered by:
 * `workflow_call`
   * *Example:* `release.yml` invokes `ci.yml` as its `test` job through the `workflow_call` mechanism.
 
-Seven jobs, five of which share a gate:
+Eight jobs, five of which share a gate:
 
 * **`pytest_matrix`, `lint`, `coverage`** — run when `code_changed == 'true'` **or** the branch (or PR base branch) is `main`/`dev`.
+* **`pytest_macos`** — runs in full mode only (see [Matrix scope](#sec:matrix-scope)).  It does not block `deploy`.
 * **`docs_ui_generate`, `docs_jupyter_book`** — run when `docs_changed == 'true'` **or** the branch (or PR base branch) is `main`/`dev`. `docs_ui_generate` produces the pages under `book/src/_generated`. `docs_jupyter_book` consumes them. `docs_jupyter_book` declares `needs: docs_ui_generate`, so it waits for the producing job to finish before it builds the book.
 * **`deploy`** — runs on `main`/`dev` regardless of whether `code_changed` is `true` or `false`, and regardless of whether `docs_changed` is `true` or `false`.
 
 1. **changes**
    * Uses [dorny/paths-filter](https://github.com/dorny/paths-filter) to detect whether docs and/or code files changed. Sets the job outputs `docs_changed` and `code_changed` (each `true`/`false`), which downstream jobs use to streamline the CI process by skipping unnecessary jobs.
+   * Its "Decide test mode" step sets the `full_mode` output (`true`/`false`).  See [Matrix scope](#sec:matrix-scope).
 2. **pytest_matrix**
    * Runs tests after `pip install .[dev]`.  PyQt wheel compatibility requires use of `pip` instead of `uv`.
    * The operating systems, Python versions, and test scope depend on the branch.  See [Matrix scope](#sec:matrix-scope).
-3. **lint**
+3. **pytest_macos**
+   * Runs the same steps as `pytest_matrix` on `macos-latest`, with Python 3.11 and 3.12, in full mode only.
+   * Sets `continue-on-error` and is left out of `deploy`'s `needs`, so a failed or cancelled macOS job does not block `deploy`.  See [Matrix scope](#sec:matrix-scope).
+4. **lint**
    * Runs `uv run ruff format --check src/rattlesnake` first. This step is **non-blocking** — a
   formatting drift surfaces as a `::warning::` annotation on the workflow run instead of failing
   the job, so it never turns the workflow red.
@@ -619,17 +624,17 @@ Seven jobs, five of which share a gate:
   generate an HTML lint report artifact.
    * Both checks share one job (checkout + `uv sync`) instead of running in separate jobs, saving
   a redundant environment setup per workflow run.
-4. **coverage**
+5. **coverage**
    * Runs `pytest --cov` via `uv` with the same adaptive test scope, then calls `report_coverage.py` to generate an HTML coverage report artifact.
-5. **docs_ui_generate**
+6. **docs_ui_generate**
    * Runs on `windows-latest`. Executes `documentation/generate_ui_documentation.py`, which opens each environment's user interface, screenshots its widgets, and writes the seventeen pages and their figures into `documentation/book/src/_generated`.
    * Uploads that folder as the `ui-generated-docs` artifact. The upload uses `if-no-files-found: error`, so an empty generation fails here rather than silently breaking the book downstream.
    * This job is why `book/src/_generated` is *not* checked into the repository. See [Generated User Interface Pages](#sec:generated-ui-pages).
    * The job takes roughly half an hour, so the docs gate matters here more than anywhere else.
-6. **docs_jupyter_book**
+7. **docs_jupyter_book**
    * Downloads the `ui-generated-docs` artifact into `documentation/book/src/_generated`, updates `myst.yml` metadata via `report_jupyter_book.py`, validates the table of contents via `toc.py`, then builds the Jupyter Book.
    * The table of contents check and the scan of the build log for MyST's `⛔️` error marker both exist because `--strict` alone does not fail the job on every error.  The `--strict` warning under [Local Build](#sec:local-build) explains the gap.
-7. **deploy**
+8. **deploy**
    * Assembles all artifacts into a `pages/` tree, generates the dashboard (`report_dashboard.py`), creates SVG badges, then clones the `gh-pages` branch, replaces only the current branch's subdirectory (`main/` or `dev/`), and pushes the result back with plain `git` (not `peaceiris/actions-gh-pages` or `actions/deploy-pages` — see the comments in `ci.yml` for why both were rejected).
 
 `release.yml` — Release Pipeline
@@ -719,7 +724,7 @@ Running the full suite is significantly more time-consuming than executing only 
 (sec:matrix-scope)=
 #### Matrix scope
 
-The `pytest_matrix` job runs across combinations of operating systems and Python versions.  The `pytest_matrix` and `coverage` jobs also choose which tests to run.  Both scale up together in **full mode**, which applies to any of these:
+The `pytest_matrix` and `pytest_macos` jobs run across combinations of operating systems and Python versions.  These jobs and the `coverage` job also choose which tests to run.  They scale up together in **full mode**, which applies to any of these:
 
 - a push to `main` or `dev`
 - a pull request targeting `main` or `dev`
@@ -734,6 +739,10 @@ The `pytest_matrix` job runs across combinations of operating systems and Python
 | Fast, every other push | `ubuntu-latest` × `3.12` (1 runner) | `tests/short` |
 | Full | `macos-latest`, `ubuntu-latest`, and `windows-latest` × `3.11` and `3.12` (6 runners) | `tests`, including `tests/long` |
 :::
+
+The "Decide test mode" step in the `changes` job chooses the mode once, as the `full_mode` output.  Every other job reads that output.
+
+In full mode, the `ubuntu-latest` and `windows-latest` runners belong to `pytest_matrix`, and `deploy` waits for them to pass.  The `macos-latest` runners belong to the separate `pytest_macos` job, which does not block `deploy`.  GitHub's hosted macOS arm64 runners are often short on capacity.  A macOS job that no runner picks up within about 15 minutes ends as cancelled, even though none of our code ran.  `pytest_macos` therefore sets `continue-on-error`, and `deploy` does not list it in `needs`.  A failed or cancelled macOS job still shows in the run, but it does not stop the documentation from deploying.  Check the macOS results by hand.
 
 Fast mode keeps per-push feedback fast.  Full mode enforces cross-platform coverage before anything reaches a release branch.
 
@@ -918,6 +927,7 @@ git tag -a v1.0.0rc1 -m "Test of prerelease version 1.0.0, release candidate 1"
 git push origin v1.0.0rc1
 ```
 
+(sec:create-a-release)=
 #### Create a Release
 
 To create a release on PyPI:
@@ -941,6 +951,18 @@ git tag -a v1.0.0 -m "Release version 1.0.0"
 # On the main branch, push the tag to GitHub
 git push origin v1.0.0
 ```
+
+(sec:github-releases-prereleases)=
+### GitHub Releases and Pre-releases
+
+We follow the common practice for release candidates.  A release candidate goes on the [Releases](https://github.com/sandialabs/rattlesnake-vibration-controller/releases) page marked as a **pre-release**.  Only final versions go up as normal releases.
+
+* **Release candidates are visible but labelled.**  Each release candidate gets a GitHub Release with notes and files, so testers can find it.  GitHub shows a **Pre-release** badge on it and never picks it as **Latest**.  Large projects such as NumPy and Kubernetes publish their release candidates this way.
+* **Latest means the newest stable version.**  Most users, documentation, and install instructions point to the latest release, so it should not be a candidate.
+* **It matches the Python version rules.**  Under [PEP 440](https://peps.python.org/pep-0440/), `4.0.0rc4` is a pre-release version, and `pip` skips pre-releases unless you pass `--pre`.  Marking them as pre-releases on GitHub tells users the same thing.
+* **The final release supersedes the release candidates.**  When the last release candidate passes testing, tag the final version on `main` (see [Create a Release](#sec:create-a-release)) and publish it as a normal release.  It then becomes **Latest**.  The release candidates stay in the list as history.  Deleting them is not the norm.
+
+The `github-release` job in `release.yml` applies these rules automatically.  It sets the pre-release flag from the `is_prerelease` output of `validate_tag`, so a tag such as `v4.0.0rc5` becomes a pre-release and a tag such as `v4.0.0` becomes a normal release.  Do not create these releases by hand.  If you edit a release later on the Releases page, keep **Set as a pre-release** ticked for any alpha, beta, release candidate, or `.dev` version.
 
 (sec:release-tag-protection)=
 ### Release Tag Protection
