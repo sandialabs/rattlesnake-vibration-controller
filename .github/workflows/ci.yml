@@ -50,6 +50,7 @@ jobs:
     outputs:
       docs_changed: ${{ steps.filter.outputs.docs }}
       code_changed: ${{ steps.filter.outputs.code }}
+      full_mode: ${{ steps.mode.outputs.full_mode }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -81,6 +82,30 @@ jobs:
               - 'uv.lock'
               - '.github/workflows/**'
 
+      # Full mode: run all tests (tests/short and tests/long) on Linux, macOS,
+      # and Windows with Python 3.11 and 3.12.  Fast mode: tests/short on
+      # ubuntu-latest with Python 3.12 only.
+      # Full mode is used for main and dev, PRs into main or dev, a manual
+      # run with test_level 'full', or '[all tests]' in the commit message or
+      # PR title.
+      - name: Decide test mode
+        id: mode
+        shell: bash
+        env:
+          # Pass untrusted text through env, not straight into the script
+          MESSAGE: ${{ github.event.head_commit.message || github.event.pull_request.title || '' }}
+          BRANCH: ${{ github.ref_name }}
+          TARGET_BRANCH: ${{ github.base_ref }}
+          TEST_LEVEL: ${{ github.event.inputs.test_level }}
+        run: |
+          FULL_MODE=false
+          if [[ "$BRANCH" == "main" || "$BRANCH" == "dev" ]]; then FULL_MODE=true; fi
+          if [[ "$TARGET_BRANCH" == "main" || "$TARGET_BRANCH" == "dev" ]]; then FULL_MODE=true; fi
+          if [[ "$TEST_LEVEL" == "full" ]]; then FULL_MODE=true; fi
+          if [[ "$MESSAGE" == *"[all tests]"* ]]; then FULL_MODE=true; fi
+          echo "🧪 Full test mode: $FULL_MODE"
+          echo "full_mode=$FULL_MODE" >> "$GITHUB_OUTPUT"
+
       # Log the results to the GitHub Actions console
       - name: Log change status
         run: |
@@ -107,15 +132,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        # Full mode
-        #   main/dev branch, PR targeting main/dev, manual 'full', or '[all tests]' in commit/PR title):
-        #   run on Linux, macOS, and Windows.
-        # Fast mode (all other branches): ubuntu-latest only.
-        os: ${{ (github.ref_name == 'main' || github.ref_name == 'dev' || github.base_ref == 'main' || github.base_ref == 'dev' || github.event.inputs.test_level == 'full' || (github.event.head_commit && contains(github.event.head_commit.message, '[all tests]')) || (github.event.pull_request && contains(github.event.pull_request.title, '[all tests]'))) && fromJSON('["macos-latest","ubuntu-latest","windows-latest"]') || fromJSON('["ubuntu-latest"]') }}
-        # Full mode: test against Python 3.11 and 3.12. Fast mode: 3.12 only.
-        python-version: ${{ (github.ref_name == 'main' || github.ref_name == 'dev' || github.base_ref == 'main' || github.base_ref == 'dev' || github.event.inputs.test_level == 'full' || (github.event.head_commit && contains(github.event.head_commit.message, '[all tests]')) || (github.event.pull_request && contains(github.event.pull_request.title, '[all tests]'))) && fromJSON('["3.11","3.12"]') || fromJSON('["3.12"]') }}
+        # See the "Decide test mode" step in the changes job.
+        # macOS runs in the separate pytest_macos job.
+        os: ${{ needs.changes.outputs.full_mode == 'true' && fromJSON('["ubuntu-latest","windows-latest"]') || fromJSON('["ubuntu-latest"]') }}
+        python-version: ${{ needs.changes.outputs.full_mode == 'true' && fromJSON('["3.11","3.12"]') || fromJSON('["3.12"]') }}
 
-    steps:
+    steps: &pytest_steps
 
       - name: Checkout code
         uses: actions/checkout@v6
@@ -145,26 +167,36 @@ jobs:
       - name: Run tests
         shell: bash
         env:
-          # Securely map the context parameter into the environment context first
-          RESOLVED_MSG: ${{ github.event.head_commit.message || github.event.pull_request.title || '' }}
+          FULL_MODE: ${{ needs.changes.outputs.full_mode }}
         run: |
-          TEST_PATHS="tests/short"
-          BRANCH_NAME="${{ github.ref_name }}"
-          TARGET_BRANCH="${{ github.base_ref }}"
-          
-          if [[ "$RESOLVED_MSG" == *"[all tests]"* ]] || \
-             [[ "${{ github.event.inputs.test_level }}" == "full" ]] || \
-             [[ "$BRANCH_NAME" == "main" ]] || \
-             [[ "$BRANCH_NAME" == "dev" ]] || \
-             [[ "$TARGET_BRANCH" == "main" ]] || \
-             [[ "$TARGET_BRANCH" == "dev" ]]; then
+          if [[ "$FULL_MODE" == "true" ]]; then
             echo "⏱️⏱️⏱️ ALL TESTS MODE: Scaling up to include heavy simulations from tests/long"
             TEST_PATHS="tests"
           else
             echo "🚀 FAST TEST MODE: Proceeding with default core test suite"
+            TEST_PATHS="tests/short"
           fi
-     
+
           python -m pytest -vs $TEST_PATHS
+
+  pytest_macos:
+    # macOS tests, kept out of pytest_matrix so they do not block deploy.
+    # GitHub's hosted macOS arm64 runners are often short on capacity; a job
+    # that is never acquired by a runner ends "cancelled" after about 15 min.
+    # continue-on-error covers test failures but not cancellation, so this
+    # job is also left out of deploy's needs. Ubuntu and Windows (in
+    # pytest_matrix) stay strict and still gate deploy.
+    needs: changes
+    # Full mode only (see the "Decide test mode" step in the changes job).
+    if: needs.changes.outputs.full_mode == 'true'
+    runs-on: macos-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    # Same steps as pytest_matrix (YAML anchor defined there).
+    steps: *pytest_steps
 
   lint:
     needs: changes
@@ -282,28 +314,17 @@ jobs:
 
       - name: coverage analysis and custom coverage HTML report
         env:
-          # Securely map complex strings to environment variables to prevent shell injection errors
-          RESOLVED_MSG: ${{ github.event.head_commit.message || github.event.pull_request.title || '' }}
+          # See the "Decide test mode" step in the changes job.
+          FULL_MODE: ${{ needs.changes.outputs.full_mode }}
         run: |
-          # 1. Establish a safe, explicit default path
-          TEST_PATHS="tests/short"
           TIMESTAMP=$(date +"%Y%m%d_%H%M%S_%Z")
 
-          # 2. Extract branch metadata
-          BRANCH_NAME="${{ github.ref_name }}"
-          TARGET_BRANCH="${{ github.base_ref }}"
-
-          # 3. Check override conditions cleanly from the environment block
-          if [[ "$RESOLVED_MSG" == *"[all tests]"* ]] || \
-               [[ "${{ github.event.inputs.test_level }}" == "full" ]] || \
-               [[ "$BRANCH_NAME" == "main" ]] || \
-               [[ "$BRANCH_NAME" == "dev" ]] || \
-               [[ "$TARGET_BRANCH" == "main" ]] || \
-               [[ "$TARGET_BRANCH" == "dev" ]]; then
-              echo "⏱️⏱️⏱️ ALL TESTS MODE: Including heavy simulations from tests/long"
-              TEST_PATHS="tests"
+          if [[ "$FULL_MODE" == "true" ]]; then
+            echo "⏱️⏱️⏱️ ALL TESTS MODE: Including heavy simulations from tests/long"
+            TEST_PATHS="tests"
           else
             echo "🚀 FAST TEST MODE: Proceeding with default core test suite"
+            TEST_PATHS="tests/short"
           fi
 
           uv run pytest -v $TEST_PATHS --cov=rattlesnake --cov-report=html --cov-report=xml --cov-report=term-missing --junitxml=junit.xml
