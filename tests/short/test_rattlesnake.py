@@ -5,6 +5,7 @@ from rattlesnake.environment.abstract_environment import EnvironmentMetadata
 from rattlesnake.process.streaming import StreamMetadata
 from rattlesnake.testing.mock_hardware import MockHardwareMetadata
 from rattlesnake.testing.mock_environment import MockEnvironmentMetadata
+import atexit
 import pytest
 import queue as thqueue
 import threading
@@ -12,6 +13,26 @@ from unittest import mock
 
 
 # region Fixtures
+def release_mock_controller(rattlesnake):
+    """Discard a controller that was built with mocked processes.
+
+    The controller registers ``shutdown`` with ``atexit`` and calls it from
+    ``__del__``. Shutdown waits at least ``CLOSE_TIMEOUT`` seconds, so every
+    controller left alive used to add about 5 s to the end of the test run.
+    These controllers have no real processes, threads or managers to stop
+    (they are mocks), so skip shutdown instead of running it.
+    ``test_rattlesnake_shutdown`` covers shutdown itself.
+
+    Parameters
+    ----------
+    rattlesnake : RattlesnakeController
+        Controller created while ``mp.Process``, ``threading.Thread`` and
+        ``mp.Manager`` were patched.
+    """
+    atexit.unregister(rattlesnake.shutdown)
+    rattlesnake._shutdown_complete = True  # pylint: disable=protected-access
+
+
 @pytest.fixture(
     params=[(True, True), (True, False), (False, True), (False, False)],
     ids=[
@@ -21,20 +42,24 @@ from unittest import mock
         "non_threaded, non_blocking",
     ],
 )
-@mock.patch("rattlesnake.engine.mp.Queue", new=thqueue.Queue)
-@mock.patch("rattlesnake.engine.mp.Event", new=threading.Event)
-@mock.patch("rattlesnake.engine.mp.Process")
-@mock.patch("rattlesnake.engine.threading.Thread")
-@mock.patch("rattlesnake.engine.mp.Manager")
-@mock.patch("rattlesnake.engine.RattlesnakeController.wait_for_events")
-def rattlesnake_package(
-    mock_wait_event, mock_manager, mock_thread, mock_process, request
-):
+def rattlesnake_package(request):
     threaded, blocking = request.param
-    rattlesnake = RattlesnakeController(threaded=threaded, timeout=1)
-    if not blocking:
-        rattlesnake.clear_blocking()
-    return (rattlesnake, threaded, blocking)
+    # Patch with ``with`` blocks, not ``@mock.patch`` decorators: decorators
+    # do not support generator functions, so they would be undone before the
+    # body runs and the controller would start real processes and threads.
+    with (
+        mock.patch("rattlesnake.engine.mp.Queue", new=thqueue.Queue),
+        mock.patch("rattlesnake.engine.mp.Event", new=threading.Event),
+        mock.patch("rattlesnake.engine.mp.Process"),
+        mock.patch("rattlesnake.engine.threading.Thread"),
+        mock.patch("rattlesnake.engine.mp.Manager"),
+        mock.patch("rattlesnake.engine.RattlesnakeController.wait_for_events"),
+    ):
+        rattlesnake = RattlesnakeController(threaded=threaded, timeout=1)
+        if not blocking:
+            rattlesnake.clear_blocking()
+    yield (rattlesnake, threaded, blocking)
+    release_mock_controller(rattlesnake)
 
 
 # region Rattlesnake
@@ -51,12 +76,15 @@ def test_rattlesnake_init(
 ):
     mock_wait_event.return_value = None
     rattlesnake = RattlesnakeController(threaded=threaded, timeout=1)
-    if not blocking:
-        rattlesnake.clear_blocking()
+    try:
+        if not blocking:
+            rattlesnake.clear_blocking()
 
-    assert isinstance(rattlesnake, RattlesnakeController)
-    if blocking:
-        mock_wait_event.assert_called()
+        assert isinstance(rattlesnake, RattlesnakeController)
+        if blocking:
+            mock_wait_event.assert_called()
+    finally:
+        release_mock_controller(rattlesnake)
 
 
 @pytest.mark.parametrize(
