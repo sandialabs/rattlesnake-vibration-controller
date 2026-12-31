@@ -1,20 +1,17 @@
-import atexit
 import queue as thqueue
 import threading
-from pathlib import Path
 from unittest import mock
 
 import pytest
 
 from rattlesnake.engine import RattlesnakeController, RattlesnakeState
 from rattlesnake.environment.abstract_environment import (
-    EnvironmentInstructions,
     EnvironmentMetadata,
 )
 from rattlesnake.hardware.abstract_hardware import HardwareMetadata
-from rattlesnake.process.streaming import StreamMetadata, StreamType
+from rattlesnake.process.streaming import StreamMetadata
 from rattlesnake.testing.mock_utilities import (
-    skeleton_environment_instructions,
+    release_mock_controller,
     skeleton_environment_metadata,
     skeleton_hardware_metadata,
 )
@@ -22,26 +19,6 @@ from rattlesnake.utilities import GlobalCommands, RattlesnakeError
 
 
 # region Fixtures
-def release_mock_controller(rattlesnake):
-    """Discard a controller that was built with mocked processes.
-
-    The controller registers ``shutdown`` with ``atexit`` and calls it from
-    ``__del__``. Shutdown waits at least ``CLOSE_TIMEOUT`` seconds, so every
-    controller left alive used to add about 5 s to the end of the test run.
-    These controllers have no real processes, threads or managers to stop
-    (they are mocks), so skip shutdown instead of running it.
-    ``test_rattlesnake_shutdown`` covers shutdown itself.
-
-    Parameters
-    ----------
-    rattlesnake : RattlesnakeController
-        Controller created while ``mp.Process``, ``threading.Thread`` and
-        ``mp.Manager`` were patched.
-    """
-    atexit.unregister(rattlesnake.shutdown)
-    rattlesnake._shutdown_complete = True  # pylint: disable=protected-access
-
-
 @pytest.fixture(
     params=[(True, True), (True, False), (False, True), (False, False)],
     ids=[
@@ -200,6 +177,19 @@ def test_rattlesnake_setup_gui(rattlesnake_package):
     assert rattlesnake.has_gui is True
 
 
+def test_rattlesnake_close_gui(rattlesnake_package):
+    """
+    Verifies that GUI close enables blocking and removes the has_gui flag.
+    """
+    rattlesnake, _, _ = rattlesnake_package
+
+    rattlesnake.clear_blocking()
+    rattlesnake.close_gui()
+
+    assert rattlesnake.blocking is True
+    assert rattlesnake.has_gui is False
+
+
 def test_rattlesnake_log(rattlesnake_package):
     """
     Verifies that controller log messages are written to the log file queue.
@@ -281,8 +271,8 @@ def test_rattlesnake_state(
     rattlesnake_package,
 ):
     """
-    Verifies that the controller reports the expected state for combinations
-    of stored metadata and active process events.
+    Verifies that the controller reports the expected state for combinations of stored
+    metadata and active process events.
     """
     rattlesnake, _, _ = rattlesnake_package
 
@@ -425,8 +415,8 @@ def test_rattlesnake_load_from_netcdf_template(
     environment_metadata,
 ):
     """
-    Verifies that netCDF templates are loaded and used to initialize hardware
-    and environments.
+    Verifies that netCDF templates are loaded and used to initialize hardware and
+    environments.
     """
     rattlesnake, _, _ = rattlesnake_package
     rattlesnake.clear_blocking()
@@ -568,8 +558,8 @@ def test_rattlesnake_initialize_hardware(
     rattlesnake_package,
 ):
     """
-    Verifies state validation, metadata validation, command routing, and
-    blocking wait behavior for hardware initialization.
+    Verifies state validation, metadata validation, command routing, and blocking wait
+    behavior for hardware initialization.
     """
     rattlesnake, _, blocking = rattlesnake_package
 

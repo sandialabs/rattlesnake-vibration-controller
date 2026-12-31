@@ -1,3 +1,4 @@
+import atexit
 import inspect
 import multiprocessing as mp
 import queue as thqueue
@@ -6,7 +7,6 @@ import threading
 from unittest import mock
 
 import numpy as np
-from qtpy import QtWidgets
 
 from rattlesnake.environment.environment_registry import UNIMPLEMENTED_ENVIRONMENT
 from rattlesnake.environment.environment_utilities import EnvironmentType
@@ -65,6 +65,26 @@ def instantiate_with_mocks(cls, **overrides):
 
 
 # region Main
+def release_mock_controller(rattlesnake):
+    """Discard a controller that was built with mocked processes.
+
+    The controller registers ``shutdown`` with ``atexit`` and calls it from
+    ``__del__``. Shutdown waits at least ``CLOSE_TIMEOUT`` seconds, so every
+    controller left alive used to add about 5 s to the end of the test run.
+    These controllers have no real processes, threads or managers to stop
+    (they are mocks), so skip shutdown instead of running it.
+    ``test_rattlesnake_shutdown`` in ``test_engine.py`` covers shutdown itself.
+
+    Parameters
+    ----------
+    rattlesnake : RattlesnakeController
+        Controller created while ``mp.Process``, ``threading.Thread`` and
+        ``mp.Manager`` were patched.
+    """
+    atexit.unregister(rattlesnake.shutdown)
+    rattlesnake._shutdown_complete = True  # pylint: disable=protected-access
+
+
 def mock_queue_container(use_thread=True):
     """Build out queue container with multiprocessing or threaded queues."""
     if use_thread:

@@ -52,12 +52,8 @@ def launch_rattlesnake_ui(rattlesnake: RattlesnakeController) -> None:
     Unit Tests
     ----------
     test_launch_rattlesnake_ui
-        Verifies that the user interface is built for the given controller, shown,
-        executed, and then shut down along with the controller, in that order.
 
     test_launch_rattlesnake_ui_shuts_down_on_error
-        Verifies that an error while running the user interface still shuts everything
-        down and is passed on to the caller.
     """
     with build_rattlesnake_app(rattlesnake) as (rattlesnake, rattlesnake_ui, app):
         rattlesnake_ui.show()
@@ -73,11 +69,8 @@ def main() -> None:
     Unit Tests
     ----------
     test_main
-        Verifies that the entry point prints a loading message and launches the user
-        interface with a single default controller.
 
     test_main_controller_error
-        Verifies that no user interface is launched if the controller cannot be created.
     """
     print("Loading Rattlesnake...")
 

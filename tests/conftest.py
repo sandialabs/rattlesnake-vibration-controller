@@ -57,7 +57,7 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
         f"{len(leaked)} RattlesnakeController(s) were never shut down. Each "
         "adds >= 5 s at interpreter exit. Call shutdown() (or use a `with` "
         "block), or for controllers built with mocked processes call "
-        "test_engine.release_mock_controller()."
+        "mock_utilities.release_mock_controller()."
     )
     if reporter is not None:
         reporter.write_sep("=", "controller leak check failed", red=True)
