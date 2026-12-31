@@ -852,8 +852,8 @@ def test_rattlesnake_start_system_id_methods(
 
 def test_rattlesnake_start_system_id_unknown_environment(rattlesnake_package):
     """
-    Verifies that starting system identification for an unknown environment
-    raises ``RattlesnakeError``.
+    Verifies that starting system identification for an unknown environment raises
+    ``RattlesnakeError``.
     """
     rattlesnake, _, _ = rattlesnake_package
     rattlesnake.environment_manager = mock.MagicMock()
@@ -879,8 +879,8 @@ def test_rattlesnake_start_system_id_unknown_environment(rattlesnake_package):
 )
 def test_rattlesnake_stop_system_id(state, should_raise, rattlesnake_package):
     """
-    Verifies that stopping system identification sends the correct controller
-    command and waits for the sysid active event to clear.
+    Verifies that stopping system identification sends the correct controller command
+    and waits for the sysid active event to clear.
     """
     rattlesnake, _, blocking = rattlesnake_package
 
@@ -988,8 +988,8 @@ def test_rattlesnake_preview_system_id_noise_from_hardware_active(
     rattlesnake_package,
 ):
     """
-    Verifies that previewing noise stops active acquisition first, disables
-    automatic shutdown, initializes sysid, starts acquisition, and starts noise.
+    Verifies that previewing noise stops active acquisition first, disables automatic
+    shutdown, initializes sysid, starts acquisition, and starts noise.
     """
     rattlesnake, _, _ = rattlesnake_package
     sysid_metadata = mock.MagicMock()
@@ -1055,8 +1055,7 @@ def test_rattlesnake_preview_system_id_transfer(rattlesnake_package):
 @pytest.mark.parametrize("stream_file", [None, "sysid_stream.nc4"])
 def test_rattlesnake_run_system_id(stream_file, rattlesnake_package):
     """
-    Verifies complete system identification orchestration with and without
-    streaming.
+    Verifies complete system identification orchestration with and without streaming.
     """
     rattlesnake, _, _ = rattlesnake_package
     rattlesnake.clear_blocking()
@@ -1116,7 +1115,7 @@ def test_rattlesnake_run_system_id(stream_file, rattlesnake_package):
 )
 def test_rattlesnake_stop_system_id_run(state, rattlesnake_package):
     """
-    Verifies system-identification-run stop behavior.
+    Verifies system-identification-run stops when hardware is active.
     """
     rattlesnake, _, _ = rattlesnake_package
     rattlesnake.stop_acquisition = mock.MagicMock()
@@ -1162,9 +1161,8 @@ def test_rattlesnake_start_acquisition(
     rattlesnake_package,
 ):
     """
-    Verifies state validation, stream metadata validation, streaming
-    initialization command routing, controller run command routing, and
-    blocking wait behavior.
+    Verifies state validation, stream metadata validation, streaming initialization
+    command routing, controller run command routing, and blocking wait behavior.
     """
     rattlesnake, _, blocking = rattlesnake_package
 
@@ -1271,8 +1269,8 @@ def test_rattlesnake_stop_acquisition(
     rattlesnake_package,
 ):
     """
-    Verifies stop-acquisition state validation, profile stop, controller
-    command routing, and blocking wait behavior.
+    Verifies stop-acquisition state validation, profile stop, controller command
+    routing, and blocking wait behavior.
     """
     rattlesnake, _, blocking = rattlesnake_package
 

@@ -878,6 +878,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_save_system_id_to_file
         """
         if self.state not in (
             RattlesnakeState.ENVIRONMENT_STORE,
@@ -935,6 +936,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_load_system_id_from_package
         """
         if self.state != RattlesnakeState.ENVIRONMENT_STORE:
             raise RattlesnakeError(
@@ -1094,6 +1096,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_initialize_environment
         """
         # Validate Rattlesnake State
         if self.state not in (
@@ -1169,6 +1172,9 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_initialize_system_id
+
+        test_rattlesnake_start_system_id_unknown_environment
         """
         if self.state not in (
             RattlesnakeState.ENVIRONMENT_STORE,
@@ -1221,6 +1227,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_start_system_id_methods
         """
 
         if self.state != RattlesnakeState.HARDWARE_ACTIVE:
@@ -1269,6 +1276,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_start_system_id_methods
         """
         if self.state != RattlesnakeState.HARDWARE_ACTIVE:
             raise RattlesnakeError(
@@ -1315,6 +1323,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_stop_system_id
         """
         if self.state != RattlesnakeState.SYS_ID_ACTIVE:
             raise RattlesnakeError(
@@ -1363,6 +1372,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_preview_system_id_noise_from_hardware_active
         """
         if self.state == RattlesnakeState.HARDWARE_ACTIVE:
             self.stop_acquisition()
@@ -1406,6 +1416,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_preview_system_id_transfer
         """
         if self.state != RattlesnakeState.ENVIRONMENT_STORE:
             raise RattlesnakeError(
@@ -1448,6 +1459,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_run_system_id
         """
         if self.state != RattlesnakeState.ENVIRONMENT_STORE:
             raise RattlesnakeError(
@@ -1525,6 +1537,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_stop_system_id_run
         """
         if self.state == RattlesnakeState.HARDWARE_ACTIVE:
             self.stop_acquisition()
@@ -1559,6 +1572,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_set_stream_metadata
         """
         if self.state != RattlesnakeState.ENVIRONMENT_STORE:
             raise RattlesnakeError(
@@ -1597,6 +1611,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_start_acquisition
         """
         # Validate Rattlesnake State
         if self.state != RattlesnakeState.ENVIRONMENT_STORE:
@@ -1660,6 +1675,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_stop_acquisition
         """
         # Validate rattlesnake state (rattlesnake was acquiring data)
         if self.state not in (
@@ -2063,6 +2079,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_start_profile
         """
         self.log("Starting Profile")
         if self.state != RattlesnakeState.HARDWARE_ACTIVE:
@@ -2122,6 +2139,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_shutdown
         """
         if self._shutdown_complete:
             return
