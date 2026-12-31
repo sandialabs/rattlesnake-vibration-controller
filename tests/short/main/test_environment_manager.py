@@ -653,20 +653,31 @@ def test_environment_manager_validate_system_id_metadata(
 
 
 @pytest.mark.parametrize(
-    "environment_exists, supports_sysid, valid_package_type, response_match, "
-    "reference_match, expected",
+    "environment_exists, supports_sysid, sysid_metadata_stored, valid_package_type, "
+    "response_match, reference_match, expected",
     [
-        (True, True, True, True, True, True),
-        (False, True, True, True, True, RattlesnakeError),
-        (True, False, True, True, True, RattlesnakeError),
-        (True, True, False, True, True, RattlesnakeError),
-        (True, True, True, False, True, RattlesnakeError),
-        (True, True, True, True, False, RattlesnakeError),
+        (True, True, True, True, True, True, True),
+        (False, True, True, True, True, True, RattlesnakeError),
+        (True, False, True, True, True, True, RattlesnakeError),
+        (True, True, False, True, True, True, RattlesnakeError),
+        (True, True, True, False, True, True, RattlesnakeError),
+        (True, True, True, True, False, True, RattlesnakeError),
+        (True, True, True, True, True, False, RattlesnakeError),
+    ],
+    ids=[
+        "valid",
+        "missing_environment",
+        "not_sysid_environment",
+        "missing_sysid_metadata",
+        "wrong_package_type",
+        "response_mismatch",
+        "reference_mismatch",
     ],
 )
 def test_environment_manager_validate_system_id_package(
     environment_exists,
     supports_sysid,
+    sysid_metadata_stored,
     valid_package_type,
     response_match,
     reference_match,
@@ -674,7 +685,8 @@ def test_environment_manager_validate_system_id_package(
     environment_manager,
 ):
     """
-    Verifies system-identification package validation.
+    Verifies that a valid system-identification package returns the queue name and
+    that each invalid input raises ``RattlesnakeError``.
     """
     environment_manager.queue_names = ["Environment 0"]
     environment_manager.environment_names = (
@@ -687,6 +699,9 @@ def test_environment_manager_validate_system_id_package(
     }
 
     environment_metadata = mock.MagicMock()
+    environment_metadata.sysid_metadata = (
+        mock.MagicMock(spec=SysIdMetadata) if sysid_metadata_stored else None
+    )
     environment_metadata.num_response_channels = 2
     environment_metadata.num_reference_channels = 1
     environment_manager.environment_metadata = {"Environment 0": environment_metadata}
