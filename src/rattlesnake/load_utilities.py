@@ -76,6 +76,8 @@ def load_metadata_from_netcdf(
 
     Unit Tests
     ----------
+    test_load_metadata_from_netcdf
+    test_load_metadata_from_netcdf_discovers_legacy_environment_type
     """
     hardware_type = HardwareType(dataset.hardware)
     hardware_metadata_class = HARDWARE_METADATA[hardware_type]
@@ -158,6 +160,8 @@ def discover_environment_type_in_old_netcdf(
 
     Unit Tests
     ----------
+    test_discover_environment_type_in_old_netcdf
+    test_discover_environment_type_in_old_netcdf_invalid
     """
     for attribute, environment_type in _LEGACY_ENVIRONMENT_TYPE_ATTRIBUTES.items():
         if hasattr(environment_group, attribute):
@@ -215,6 +219,7 @@ def load_metadata_from_workbook(
 
     Unit Tests
     ----------
+    test_load_metadata_from_workbook
     """
     hardware_sheet = workbook["Hardware"]
     for row in hardware_sheet.rows:
@@ -322,6 +327,9 @@ def save_rattlesnake_to_workbook(
 
     Unit Tests
     ----------
+    test_save_rattlesnake_to_workbook
+    test_save_rattlesnake_to_workbook_environment_type_template
+    test_save_rattlesnake_to_workbook_no_environments
     """
     # Open workbook and save to blank template
     channel_worksheet = workbook.active
@@ -395,6 +403,11 @@ def load_profile_from_workbook(
 
     Unit Tests
     ----------
+    test_load_profile_from_workbook_global_command
+    test_load_profile_from_workbook_environment_command
+    test_load_profile_from_workbook_skips_set_environment_instructions
+    test_load_profile_from_workbook_invalid_command
+    test_load_profile_from_workbook_stops_at_blank_row
     """
     profile_sheet = workbook["Test Profile"]
     index = 2
@@ -462,6 +475,9 @@ def save_profile_to_workbook(
 
     Unit Tests
     ----------
+    test_save_profile_to_workbook
+    test_save_profile_to_workbook_skips_environment_instruction_event
+    test_save_profile_to_workbook_empty_profile
     """
     profile_sheet.cell(1, 1, "Time (s)")
     profile_sheet.cell(1, 2, "Environment")

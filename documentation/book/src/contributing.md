@@ -165,7 +165,7 @@ uv run pytest tests/short
 To run a **single test file**, e.g.,
 
 ```bash
-uv run pytest tests/short/test_environment_manager.py
+uv run pytest tests/short/main/test_environment_manager.py
 ```
 
 To also collect a **coverage report** for the entire repository while testing:
@@ -177,7 +177,7 @@ uv run pytest tests/ --cov=rattlesnake --cov-report=term-missing
 To collect a coverage report for a **single test file**, e.g.,
 
 ```bash
-uv run pytest tests/short/test_environment_manager.py --cov=rattlesnake.environment_manager --cov-report=term-missing
+uv run pytest tests/short/main/test_environment_manager.py --cov=rattlesnake.environment_manager --cov-report=term-missing
 ```
 
 ```{note}
@@ -494,7 +494,7 @@ The list sits in `[tool.hatch.build]`, not under a single build target, because 
 ```{warning}
 Do not add an `exclude` list under `[tool.hatch.build.targets.wheel]` or `[tool.hatch.build.targets.sdist]`.  A target's own list replaces the `[tool.hatch.build]` list for that target instead of adding to it.  Every data file, 47.6 MB in all, would then ship in that archive.
 
-Two safeguards catch this mistake before a release.  `suffixes_read` in `src/rattlesnake/data/registry.py` finds the target's own list and raises `ValueError`.  `python -m rattlesnake.data.registry` then exits with status 2 and writes no registry.  `test_suffixes_read_repository` in `tests/short/test_registry.py` calls `suffixes_read` too, so it fails in CI.
+Two safeguards catch this mistake before a release.  `suffixes_read` in `src/rattlesnake/data/registry.py` finds the target's own list and raises `ValueError`.  `python -m rattlesnake.data.registry` then exits with status 2 and writes no registry.  `test_suffixes_read_repository` in `tests/short/data/test_registry.py` calls `suffixes_read` too, so it fails in CI.
 ```
 
 `suffixes_read` also rejects a glob that is not `/src/rattlesnake/examples/**/*` followed by a single suffix, such as `.nc4`.  `suffixes_read` could not tell which files such a glob excludes.  The same two safeguards then catch the mistake.
@@ -577,10 +577,10 @@ Older releases keep downloading the file from their own tag.
 
 Four tests catch a missed step in CI:
 
-- `test_registry_matches_repository_file` in `tests/short/test_data.py` guards against the case where someone edits a data file and forgets to regenerate the registry.  Without the test, CI would stay green, and the release would ship the old hash.  Every user's `fetch` would then fail with a `ValueError` after four attempts.  This test prevents that scenario.
-- `test_registry_file_exists_in_checkout` in `tests/short/test_data.py` fails when someone renames or deletes a registered file and forgets to regenerate the registry.
-- `test_committed_registry_matches_files_on_disk` in `tests/short/test_registry.py` fails when someone stages a data file with `git add` and forgets to regenerate the registry.  The wheel leaves the file out, and the registry does not list it, so the file would ship nowhere.
-- `test_fetch_names_are_registered` in `tests/short/test_data.py` fails when a `data.fetch` call uses a name that the registry lacks.  After a rename or delete, a missed call site would otherwise fail only when its example runs, with a `KeyError`.
+- `test_registry_matches_repository_file` in `tests/short/data/test_data.py` guards against the case where someone edits a data file and forgets to regenerate the registry.  Without the test, CI would stay green, and the release would ship the old hash.  Every user's `fetch` would then fail with a `ValueError` after four attempts.  This test prevents that scenario.
+- `test_registry_file_exists_in_checkout` in `tests/short/data/test_data.py` fails when someone renames or deletes a registered file and forgets to regenerate the registry.
+- `test_committed_registry_matches_files_on_disk` in `tests/short/data/test_registry.py` fails when someone stages a data file with `git add` and forgets to regenerate the registry.  The wheel leaves the file out, and the registry does not list it, so the file would ship nowhere.
+- `test_fetch_names_are_registered` in `tests/short/data/test_data.py` fails when a `data.fetch` call uses a name that the registry lacks.  After a rename or delete, a missed call site would otherwise fail only when its example runs, with a `KeyError`.
 
 ## Continuous Integration/Continuous Deployment (CI/CD)
 

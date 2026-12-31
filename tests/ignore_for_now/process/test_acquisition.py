@@ -4,8 +4,8 @@ from unittest import mock
 import numpy as np
 import pytest
 
-from rattlesnake.testing.mock_environment import MockEnvironmentMetadata
-from rattlesnake.testing.mock_hardware import (
+from ignore_for_now.mock_environment import MockEnvironmentMetadata
+from ignore_for_now.mock_hardware import (
     IMPLEMENTED_HARDWARE,
     MockHardwareMetadata,
     acquisition_dict,

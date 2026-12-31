@@ -2,23 +2,20 @@
 This file contains a number of helper classes for use by rattlesnake files. This file
 can be imported by any file without circular imports.
 
-Rattlesnake Vibration Control Software
-Copyright (C) 2021  National Technology & Engineering Solutions of Sandia, LLC
-(NTESS). Under the terms of Contract DE-NA0003525 with NTESS, the U.S.
-Government retains certain rights in this software.
+Rattlesnake Vibration Control Software Copyright (C) 2021  National Technology &
+Engineering Solutions of Sandia, LLC (NTESS). Under the terms of Contract DE-NA0003525
+with NTESS, the U.S. Government retains certain rights in this software.
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+This program is free software: you can redistribute it and/or modify it under the terms
+of the GNU General Public License as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version.
 
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE.  See the GNU General Public License for more details.
 
-You should have received a copy of the GNU General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>.
+You should have received a copy of the GNU General Public License along with this
+program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
 from __future__ import annotations
@@ -74,26 +71,25 @@ else:
 
 def open_and_lock_file(lock_filename: str, encoding: str = "utf-8") -> TextIO | None:
     """
-    Returns a new file if the filename is not a locked file. Returns None
-    if the file is in use by another program
+    Returns a new file if the filename is not a locked file. Returns None if the file is
+    in use by another program
 
-    The file is opened in append mode and an exclusive, non-blocking lock is
-    requested on it. If the lock is acquired, the file is truncated and the
-    current process id is written to it.
+    The file is opened in append mode and an exclusive, non-blocking lock is requested
+    on it. If the lock is acquired, the file is truncated and the current process id is
+    written to it.
 
     Parameters
     ----------
     lock_filename : str
-        Path to the lock file to open and lock. It is created if it does not
-        exist.
+        Path to the lock file to open and lock. It is created if it does not exist.
     encoding : str, optional
         Text encoding used to open the file. Defaults to "utf-8".
 
     Returns
     -------
     TextIO or None
-        The open, locked file handle, or ``None`` if another process already
-        holds the lock.
+        The open, locked file handle, or ``None`` if another process already holds the
+        lock.
 
     Unit Tests
     ----------
@@ -124,8 +120,8 @@ def unlock_file(lock_file: TextIO) -> None:
     Parameters
     ----------
     lock_file : TextIO
-        A file handle returned by ``open_and_lock_file``. The file is closed
-        even if releasing the lock fails.
+        A file handle returned by ``open_and_lock_file``. The file is closed even if
+        releasing the lock fails.
 
     Unit Tests
     ----------
@@ -182,8 +178,8 @@ def log_file_task(
 
     Messages are read from ``log_queue`` and written to a unique log file until
     ``shutdown_event`` is set or a ``GlobalCommands.QUIT`` message is received. Messages
-    containing " ERROR" are also printed to the console. This task is always run on
-    a seperate process, even when the ``RattlesnakeController`` is in threading mode.
+    containing " ERROR" are also printed to the console. This task is always run on a
+    seperate process, even when the ``RattlesnakeController`` is in threading mode.
 
     Parameters
     ----------
@@ -194,6 +190,9 @@ def log_file_task(
 
     Unit Tests
     ----------
+    test_log_file_process
+    test_log_file_process_replaces_extra_newlines
+    test_log_file_process_shutdown_event_exits_without_read
     """
     lock, log_filename = get_unique_log_filename()
 
@@ -233,6 +232,7 @@ class RattlesnakeError(Exception):
 
     Unit Tests
     ----------
+    test_rattlesnake_error
     """
 
 
@@ -245,6 +245,7 @@ class GlobalCommands(Enum):
 
     Unit Tests
     ----------
+    test_global_commands_have_unique_integer_values
     """
 
     QUIT = 0  # Stop individual processes
@@ -297,6 +298,7 @@ class GlobalCommands(Enum):
 
         Unit Tests
         ----------
+        test_global_command_label
         """
         return self.name.replace("_", " ").title()
 
@@ -373,6 +375,7 @@ class VerboseMessageQueue:
 
         Unit Tests
         ----------
+        test_verbose_queue_init
         """
         self.base_queue = base_queue
         self.log_queue = log_queue
@@ -403,6 +406,8 @@ class VerboseMessageQueue:
 
         Unit Tests
         ----------
+        test_verbose_queue_name
+        test_verbose_queue_name_without_manager
         """
         if self.environment_name:
             try:
@@ -450,6 +455,7 @@ class VerboseMessageQueue:
 
         Unit Tests
         ----------
+        test_verbose_message_id
         """
         return "".join(random.choice(chars) for _ in range(size))
 
@@ -481,6 +487,9 @@ class VerboseMessageQueue:
 
         Unit Tests
         ----------
+        test_verbose_message_queue_put
+        test_verbose_message_queue_put_suppresses_repeated_logs
+        test_verbose_queue_log
         """
         put_time = time.time()
         if (
@@ -526,6 +535,9 @@ class VerboseMessageQueue:
 
         Unit Tests
         ----------
+        test_verbose_message_queue_get
+        test_verbose_message_queue_get_empty_id_does_not_log
+        test_verbose_queue_log
         """
         message_id, message_data_tuple = self.base_queue.get(*args, **kwargs)
         if message_id != "":
@@ -553,6 +565,7 @@ class VerboseMessageQueue:
 
         Unit Tests
         ----------
+        test_verbose_message_queue_flush
         """
         flush_time = time.time()
         if flush_time - self.last_flush > 0.1:
@@ -586,6 +599,7 @@ class VerboseMessageQueue:
 
         Unit Tests
         ----------
+        test_verbose_queue_empty_close_join_thread
         """
         return self.base_queue.empty()
 
@@ -597,6 +611,7 @@ class VerboseMessageQueue:
 
         Unit Tests
         ----------
+        test_verbose_queue_empty_close_join_thread
         """
         if hasattr(self.base_queue, "close"):
             self.base_queue.close()
@@ -611,6 +626,7 @@ class VerboseMessageQueue:
 
         Unit Tests
         ----------
+        test_verbose_queue_empty_close_join_thread
         """
         if hasattr(self.base_queue, "join_thread"):
             self.base_queue.join_thread()
@@ -683,6 +699,7 @@ class QueueContainer:
 
         Unit Tests
         ----------
+        test_queue_container_init
         """
         self.controller_command_queue = controller_command_queue
         self.acquisition_command_queue = acquisition_command_queue
@@ -797,6 +814,7 @@ class EventContainer:
 
         Unit Tests
         ----------
+        test_event_container_init
         """
         # Ready Events
         self.controller_ready_event = controller_ready_event
@@ -847,6 +865,9 @@ def flush_queue(
 
     Unit Tests
     ----------
+    test_flush_queue_standard_queue
+    test_flush_queue_verbose_queue
+    test_flush_queue_with_timeout_on_empty_queue
     """
     data = []
     while True:
@@ -899,6 +920,7 @@ def gui_queue_cleanup(
 
     Unit Tests
     ----------
+    test_gui_queue_cleanup_keeps_newest_items
     """
     qsize_supported = True
     while not shutdown_event.wait(poll_interval):
@@ -1055,6 +1077,7 @@ class IPAddress:
 
         Unit Tests
         ----------
+        test_ip_address_init
         """
         self.host_name = host_name
         self.ipv4_address = ipv4_address
@@ -1073,6 +1096,9 @@ class IPAddress:
 
         Unit Tests
         ----------
+        test_ip_address_get_ip_from_host_name
+        test_ip_address_get_ip_from_host_name_failure
+        test_ip_address_get_ip_from_host_name_no_host
         """
         if not self.host_name:
             self.valid_ip = False
@@ -1106,6 +1132,8 @@ class IPAddress:
 
         Unit Tests
         ----------
+        test_ip_address_get_host_name_from_ip
+        test_ip_address_get_host_name_from_ip_failure
         """
         if self.ipv6_address:
             host = "http://" + self.ipv6_address
@@ -1144,6 +1172,7 @@ class IPAddress:
 
         Unit Tests
         ----------
+        test_ip_address_validate_ipv6
         """
         if self.ipv6_address:
             host = "http://" + self.ipv6_address
@@ -1188,6 +1217,10 @@ class IPAddress:
 
         Unit Tests
         ----------
+        test_ip_address_eq_prioritizes_ipv6_over_ipv4_and_host_name
+        test_ip_address_eq_falls_back_to_ipv4_when_no_shared_ipv6
+        test_ip_address_eq_falls_back_to_host_name_when_no_shared_ipv4_or_ipv6
+        test_ip_address_eq_false_when_no_comparable_field_shared
         """
         if not isinstance(other, IPAddress):
             return NotImplemented
@@ -1226,6 +1259,8 @@ class IPAddress:
 
         Unit Tests
         ----------
+        test_ip_address_merge_fills_in_missing_fields_without_conflict
+        test_ip_address_merge_flags_conflict_on_disagreeing_lower_priority_field
         """
         merged = IPAddress()
         conflict = False
@@ -1272,6 +1307,9 @@ def autofill_single_ip_address(ip_address: IPAddress) -> IPAddress:
 
     Unit Tests
     ----------
+    test_autofill_single_ip_address_valid_ip_returns_unchanged
+    test_autofill_single_ip_address_host_name_lookup
+    test_autofill_single_ip_address_ipv4_lookup
     """
     if ip_address.valid_ip:
         return ip_address
@@ -1309,6 +1347,7 @@ def search_for_lanxi_devices(timeout: float) -> List[IPAddress]:
 
     Unit Tests
     ----------
+    test_search_for_lanxi_devices
     """
     unique_addresses = {}
     start_time = time.perf_counter()
@@ -1346,6 +1385,7 @@ def find_lanxi_devices() -> List[IPAddress]:
 
     Unit Tests
     ----------
+    test_find_lanxi_devices
     """
     result = subprocess.run(["arp", "-a"], capture_output=True, text=True, check=False)
 
@@ -1412,6 +1452,8 @@ def check_lanxi_candidate(
 
     Unit Tests
     ----------
+    test_check_lanxi_candidate_valid
+    test_check_lanxi_candidate_invalid
     """
     host = f"http://{ipv4_address}"
     try:
@@ -1462,6 +1504,8 @@ def add_unique_ip_address(
 
     Unit Tests
     ----------
+    test_add_unique_ip_address_appends_new_address
+    test_add_unique_ip_address_merges_matching_address_instead_of_appending
     """
     for index, existing in enumerate(unique_addresses):
         if existing == candidate:
@@ -1511,6 +1555,11 @@ def load_time_history(signal_path: str, sample_rate: float) -> np.ndarray:
 
     Unit Tests
     ----------
+    test_load_time_history_npy
+    test_load_time_history_npz_with_signal_only
+    test_load_time_history_npz_with_time_interpolation
+    test_load_time_history_mat
+    test_load_time_history_invalid_extension
     """
     _, extension = os.path.splitext(signal_path)
     if extension.lower() == ".npy":
@@ -1568,6 +1617,7 @@ def load_csv_matrix(file: str) -> List[List[str]]:
 
     Unit Tests
     ----------
+    test_load_and_save_csv_matrix
     """
     with open(file, "r", encoding="utf-8") as f:
         data = []
@@ -1592,6 +1642,7 @@ def save_csv_matrix(data: Iterable[Iterable[str]], file: str) -> None:
 
     Unit Tests
     ----------
+    test_load_and_save_csv_matrix
     """
     text = "\n".join([",".join(row) for row in data])
     with open(file, "w", encoding="utf-8") as f:
@@ -1614,6 +1665,7 @@ def load_python_module(module_path: str) -> ModuleType:
 
     Unit Tests
     ----------
+    test_load_python_module
     """
     _, file = os.path.split(module_path)
     file, _ = os.path.splitext(file)
@@ -1715,6 +1767,9 @@ def read_transformation_matrix_from_worksheet(
 
     Unit Tests
     ----------
+    test_read_transformation_matrix_from_worksheet
+    test_read_transformation_matrix_from_worksheet_none
+    test_read_transformation_matrix_from_worksheet_stops_at_comment
     """
     first_cell = worksheet.cell(start_row, start_col).value
     if first_cell is None or (str(first_cell).strip().lower() == "none"):
@@ -1767,6 +1822,7 @@ def save_rattlesnake_to_netcdf(
 
     Unit Tests
     ----------
+    test_save_rattlesnake_to_netcdf
     """
     if hardware_metadata:
         hardware_metadata.save_metadata_to_netcdf(netcdf_dataset)
@@ -1829,6 +1885,8 @@ def coherence(
 
     Unit Tests
     ----------
+    test_coherence_full_matrix
+    test_coherence_row_column
     """
     if row_column is None:
         diag = np.einsum("ijj->ij", cpsd_matrix)
@@ -1883,6 +1941,7 @@ def cpsd_to_time_history(
 
     Unit Tests
     ----------
+    test_cpsd_to_time_history_shape
     """
     # Compute SVD broadcasting over all frequency lines
     [U, S, Vh] = np.linalg.svd(cpsd_matrix, full_matrices=False)
@@ -1947,6 +2006,8 @@ def reduce_array_by_coordinate(
 
     Unit Tests
     ----------
+    test_reduce_array_by_coordinate
+    test_reduce_array_by_coordinate_missing_coordinate
     """
     if excitation_coordinate is None:
         excitation_coordinate = control_coordinate.copy()
@@ -2009,6 +2070,7 @@ def db2scale(decibel: float | np.ndarray) -> float | np.ndarray:
 
     Unit Tests
     ----------
+    test_db_scale_power_conversions
     """
     return 10 ** (decibel / 20)
 
@@ -2029,6 +2091,7 @@ def power2db(power: float | np.ndarray) -> float | np.ndarray:
 
     Unit Tests
     ----------
+    test_db_scale_power_conversions
     """
     return 10 * np.log10(power)
 
@@ -2049,6 +2112,7 @@ def scale2db(scale: float | np.ndarray) -> float | np.ndarray:
 
     Unit Tests
     ----------
+    test_db_scale_power_conversions
     """
     return 20 * np.log10(scale)
 
@@ -2078,6 +2142,8 @@ def rms_time(
 
     Unit Tests
     ----------
+    test_rms_time
+    test_rms_time_axis_keepdims
     """
     return np.sqrt(np.mean(signal**2, axis=axis, keepdims=keepdims))
 
@@ -2102,6 +2168,7 @@ def rms_csd(csd: np.ndarray, df: float) -> np.ndarray:
 
     Unit Tests
     ----------
+    test_rms_csd
     """
     return np.sqrt(np.einsum("ijj->j", csd).real * df)
 
@@ -2129,6 +2196,8 @@ def trac(th_1: np.ndarray, th_2: np.ndarray | None = None) -> np.ndarray:
 
     Unit Tests
     ----------
+    test_trac_self
+    test_trac_pair
     """
     if th_2 is None:
         th_2 = th_1
@@ -2165,6 +2234,7 @@ def moving_sum(signal: np.ndarray, n: int) -> np.ndarray:
 
     Unit Tests
     ----------
+    test_moving_sum
     """
     return_value = np.cumsum(signal, axis=-1)
     return_value[..., n:] = return_value[..., n:] - return_value[..., :-n]
@@ -2189,6 +2259,7 @@ def corr_norm_signal_spec(signal: np.ndarray, specification: np.ndarray) -> np.n
 
     Unit Tests
     ----------
+    test_correlation_metrics
     """
     correlation = sig.correlate(signal, specification, mode="valid").squeeze()
     norm_specification = np.linalg.norm(specification)
@@ -2217,6 +2288,7 @@ def corr_norm_spec2(signal: np.ndarray, specification: np.ndarray) -> np.ndarray
 
     Unit Tests
     ----------
+    test_correlation_metrics
     """
     correlation = sig.correlate(signal, specification, mode="valid").squeeze()
     norm_specification = np.linalg.norm(specification)
@@ -2241,6 +2313,7 @@ def norm_ratio(signal: np.ndarray, specification: np.ndarray) -> np.ndarray:
 
     Unit Tests
     ----------
+    test_correlation_metrics
     """
     norm_specification = np.linalg.norm(specification)
     norm_signal = np.sqrt(
@@ -2269,6 +2342,7 @@ def correlation_norm_spec_ratio(
 
     Unit Tests
     ----------
+    test_correlation_metrics
     """
     correlation = sig.correlate(signal, specification, mode="valid").squeeze()
     norm_specification = np.linalg.norm(specification)
@@ -2300,6 +2374,7 @@ def correlation_norm_signal_spec_ratio(
 
     Unit Tests
     ----------
+    test_correlation_metrics
     """
     correlation = sig.correlate(signal, specification, mode="valid").squeeze()
     norm_specification = np.linalg.norm(specification)
@@ -2355,6 +2430,9 @@ def align_signals(
 
     Unit Tests
     ----------
+    test_align_signals_without_subsample
+    test_align_signals_below_threshold
+    test_align_signals_with_custom_metric
     """
     if correlation_metric is None:
         maximum_possible_correlation = np.sum(specification**2)
@@ -2431,6 +2509,7 @@ def shift_signal(
 
     Unit Tests
     ----------
+    test_shift_signal
     """
     signal_sample_aligned = signal[..., sample_delay : sample_delay + samples_to_keep]
     sample_aligned_fft = np.fft.rfft(signal_sample_aligned, axis=-1)
@@ -2460,6 +2539,7 @@ def wrap(data: float | np.ndarray, period: float = 2 * np.pi) -> float | np.ndar
 
     Unit Tests
     ----------
+    test_wrap
     """
     return (data + period / 2) % period - period / 2
 
@@ -2503,6 +2583,7 @@ class OverlapBuffer:
 
         Unit Tests
         ----------
+        test_overlap_buffer_init
         """
         self._buffer_data = np.empty(shape, dtype)
         self._buffer_data[:] = starting_value
@@ -2572,6 +2653,7 @@ class OverlapBuffer:
 
         Unit Tests
         ----------
+        test_overlap_buffer_add_data_noshift
         """
         data = np.array(data)
         # Make sure the data will fit into the buffer
@@ -2613,6 +2695,9 @@ class OverlapBuffer:
 
         Unit Tests
         ----------
+        test_overlap_buffer_add_data
+        test_overlap_buffer_add_data_clamps_to_buffer_size
+        test_overlap_buffer_non_last_axis
         """
         self.add_data_noshift(data)
         self._buffer_position += data.shape[self.buffer_axis]
@@ -2640,6 +2725,8 @@ class OverlapBuffer:
 
         Unit Tests
         ----------
+        test_overlap_buffer_get_data_noshift
+        test_overlap_buffer_get_data_noshift_too_many_samples
         """
         data_start = -self.buffer_position
         data_end = -self.buffer_position + num_samples
@@ -2686,6 +2773,8 @@ class OverlapBuffer:
 
         Unit Tests
         ----------
+        test_overlap_buffer_get_data_default_shift
+        test_overlap_buffer_get_data_custom_shift
         """
         data = self.get_data_noshift(num_samples)
         if buffer_shift is None:
@@ -2708,6 +2797,7 @@ class OverlapBuffer:
 
         Unit Tests
         ----------
+        test_overlap_buffer_set_buffer_position_clamps
         """
         self._buffer_position += samples
         if self._buffer_position < 0:
@@ -2751,6 +2841,7 @@ class OverlapBuffer:
 
         Unit Tests
         ----------
+        test_overlap_buffer_getitem
         """
         return self.buffer_data[key]
 
