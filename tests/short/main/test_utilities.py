@@ -14,11 +14,14 @@ import pytest
 from scipy.io import savemat
 
 from rattlesnake.testing.mock_utilities import (
+    NoQsizeQueue,
     clear_log_queue,
     clear_verbose_queue,
     fake_time,
     mock_event_container,
     mock_queue_container,
+    skeleton_environment_metadata,
+    skeleton_hardware_metadata,
 )
 from rattlesnake.utilities import (
     EventContainer,
@@ -101,6 +104,22 @@ def event_container():
     return mock_event_container()
 
 
+@pytest.fixture
+def hardware_metadata():
+    """
+    Create mock hardware metadata.
+    """
+    return skeleton_hardware_metadata()
+
+
+@pytest.fixture
+def environment_metadata():
+    """
+    Create mock environment metadata.
+    """
+    return skeleton_environment_metadata()
+
+
 # endregion
 
 
@@ -121,7 +140,7 @@ def test_log_file_process(mock_file, log_file_queue: mp.Queue):
     log_file_task(log_file_queue, shutdown_event)
 
     mock_file().write.assert_any_call(message)
-    mock_file().write.assert_called_with("Program quitting, logging terminated.")
+    mock_file().write.assert_called_with("Program quitting, logging terminated.\n")
     mock_file().flush.assert_called()
 
 
@@ -142,19 +161,28 @@ def test_log_file_process_replaces_extra_newlines(mock_file, log_file_queue: mp.
     mock_file().write.assert_any_call("line 1////line 2////line 3\n")
 
 
+@mock.patch("rattlesnake.utilities.unlock_file")
+@mock.patch("rattlesnake.utilities.get_unique_log_filename")
 @mock.patch("builtins.open", new_callable=mock.mock_open)
 def test_log_file_process_shutdown_event_exits_without_read(
-    mock_file, log_file_queue: mp.Queue
+    mock_file, mock_get_filename, mock_unlock
 ):
     """
-    Verifies that the log task exits immediately if the shutdown event is set.
+    Verifies that the log task exits immediately if the shutdown event is set, without
+    reading the queue or writing to the log, and still releases the lock file.
     """
+    # The lock file is mocked separately since locking it also writes the process id
+    mock_lock = mock.MagicMock()
+    mock_get_filename.return_value = (mock_lock, "Rattlesnake.log")
+    log_queue = mock.MagicMock()
     shutdown_event = mock.MagicMock()
     shutdown_event.is_set.return_value = True
 
-    log_file_task(log_file_queue, shutdown_event)
+    log_file_task(log_queue, shutdown_event)
 
+    log_queue.get.assert_not_called()
     mock_file().write.assert_not_called()
+    mock_unlock.assert_called_once_with(mock_lock)
 
 
 # endregion
@@ -258,8 +286,8 @@ def test_verbose_message_queue_put(
     mock_generate_message_id, verbose_fixture: VerboseMessageQueue
 ):
     """
-    Verifies that put stores the generated message ID and message payload on
-    the underlying queue.
+    Verifies that put stores the generated message ID and message payload on the
+    underlying queue.
     """
     verbose_queue, _ = verbose_fixture
     mock_base_queue = mock.MagicMock()
@@ -283,8 +311,8 @@ def test_verbose_message_queue_put_suppresses_repeated_logs(
     verbose_fixture: VerboseMessageQueue,
 ):
     """
-    Verifies that repeated messages within the time threshold use an empty
-    message ID and are not logged again.
+    Verifies that repeated messages within the time threshold use an empty message ID
+    and are not logged again.
     """
     verbose_queue, _ = verbose_fixture
     mock_base_queue = mock.MagicMock()
@@ -573,8 +601,8 @@ def test_search_for_lanxi_devices(mock_perf_counter, mock_find_lanxi_devices):
 
 def test_ip_address_eq_prioritizes_ipv6_over_ipv4_and_host_name():
     """
-    Verifies that two addresses sharing an ipv6_address are equal even when
-    their ipv4_address/host_name differ.
+    Verifies that two addresses sharing an ipv6_address are equal even when their
+    ipv4_address/host_name differ.
     """
     address_1 = IPAddress(
         host_name="BK1", ipv4_address="1.1.1.1", ipv6_address="[fe80::1]"
@@ -588,8 +616,8 @@ def test_ip_address_eq_prioritizes_ipv6_over_ipv4_and_host_name():
 
 def test_ip_address_eq_falls_back_to_ipv4_when_no_shared_ipv6():
     """
-    Verifies that addresses without a shared ipv6_address fall back to
-    comparing ipv4_address.
+    Verifies that addresses without a shared ipv6_address fall back to comparing
+    ipv4_address.
     """
     address_1 = IPAddress(host_name="BK1", ipv4_address="1.1.1.1")
     address_2 = IPAddress(host_name="BK2", ipv4_address="1.1.1.1")
@@ -599,8 +627,8 @@ def test_ip_address_eq_falls_back_to_ipv4_when_no_shared_ipv6():
 
 def test_ip_address_eq_falls_back_to_host_name_when_no_shared_ipv4_or_ipv6():
     """
-    Verifies that addresses without any shared ipv6_address/ipv4_address
-    fall back to comparing host_name.
+    Verifies that addresses without any shared ipv6_address/ipv4_address fall back to
+    comparing host_name.
     """
     address_1 = IPAddress(host_name="BK3050-123456")
     address_2 = IPAddress(host_name="BK3050-123456")
@@ -1024,20 +1052,22 @@ def test_read_transformation_matrix_from_worksheet_stops_at_comment():
 
 
 def test_save_rattlesnake_to_netcdf(
-    mock_hardware_metadata,
-    mock_environment_metadata,
+    hardware_metadata,
+    environment_metadata,
 ):
     """
     Verifies that hardware metadata, environment names, environment types,
     active channel masks, and environment groups are written to netCDF.
     """
     dataset = nc4.Dataset("metadata.nc", mode="w", diskless=True, persist=False)
-    environment_metadata_dict = {"Environment 0": mock_environment_metadata}
+    # Disable one channel so the saved mask is distinguishable from all channels active
+    environment_metadata.channel_list_bools = [True, False]
+    environment_metadata_dict = {"Environment 0": environment_metadata}
 
     try:
         save_rattlesnake_to_netcdf(
             dataset,
-            hardware_metadata=mock_hardware_metadata,
+            hardware_metadata=hardware_metadata,
             environment_metadata_dict=environment_metadata_dict,
         )
 
@@ -1050,7 +1080,7 @@ def test_save_rattlesnake_to_netcdf(
 
         assert dataset.variables["environment_names"][0] == "Skeleton Environment"
         assert dataset.variables["environment_types"][0] == (
-            mock_environment_metadata.environment_type.value
+            environment_metadata.environment_type.value
         )
         np.testing.assert_array_equal(
             dataset.variables["environment_active_channels"][...],
@@ -1265,7 +1295,8 @@ def test_align_signals_without_subsample():
 
 def test_align_signals_below_threshold():
     """
-    Verifies that alignment returns ``None`` values below threshold.
+    Verifies that alignment returns ``None`` values below threshold, along with the
+    correlation that was found.
     """
     measurement_buffer = np.zeros((1, 5))
     specification = np.ones((1, 3))
@@ -1280,7 +1311,7 @@ def test_align_signals_below_threshold():
     assert aligned is None
     assert delay is None
     assert phase_slope is None
-    assert found_correlation is None
+    assert found_correlation == 0.0
 
 
 def test_align_signals_with_custom_metric():
@@ -1486,14 +1517,7 @@ def test_overlap_buffer_non_last_axis():
 
 
 # region gui_queue_cleanup
-class _NoQsizeQueue(thqueue.Queue):
-    """A queue whose qsize() raises like multiprocessing.Queue does on macOS."""
-
-    def qsize(self):
-        raise NotImplementedError
-
-
-@pytest.mark.parametrize("queue_class", [thqueue.Queue, _NoQsizeQueue])
+@pytest.mark.parametrize("queue_class", [thqueue.Queue, NoQsizeQueue])
 def test_gui_queue_cleanup_keeps_newest_items(queue_class):
     """gui_queue_cleanup trims to the newest items, with or without qsize()."""
     q = queue_class()

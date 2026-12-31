@@ -85,6 +85,13 @@ def release_mock_controller(rattlesnake):
     rattlesnake._shutdown_complete = True  # pylint: disable=protected-access
 
 
+class NoQsizeQueue(thqueue.Queue):
+    """A queue whose qsize() raises like multiprocessing.Queue does on macOS."""
+
+    def qsize(self):
+        raise NotImplementedError
+
+
 def mock_queue_container(use_thread=True):
     """Build out queue container with multiprocessing or threaded queues."""
     if use_thread:
