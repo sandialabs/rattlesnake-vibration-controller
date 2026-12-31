@@ -7,18 +7,18 @@ import threading
 import time
 from unittest import mock
 
+import netCDF4 as nc4
 import numpy as np
 import openpyxl
 import pytest
 from scipy.io import savemat
-import netCDF4 as nc4
 
 from rattlesnake.testing.mock_utilities import (
     clear_log_queue,
     clear_verbose_queue,
     fake_time,
-    mock_queue_container,
     mock_event_container,
+    mock_queue_container,
 )
 from rattlesnake.utilities import (
     EventContainer,
@@ -31,6 +31,7 @@ from rattlesnake.utilities import (
     add_unique_ip_address,
     align_signals,
     autofill_single_ip_address,
+    check_lanxi_candidate,
     coherence,
     corr_norm_signal_spec,
     corr_norm_spec2,
@@ -49,15 +50,14 @@ from rattlesnake.utilities import (
     norm_ratio,
     power2db,
     read_transformation_matrix_from_worksheet,
-    save_rattlesnake_to_netcdf,
     reduce_array_by_coordinate,
     rms_csd,
     rms_time,
     save_csv_matrix,
+    save_rattlesnake_to_netcdf,
     scale2db,
     search_for_lanxi_devices,
     shift_signal,
-    check_lanxi_candidate,
     trac,
     wrap,
 )
@@ -108,8 +108,8 @@ def event_container():
 @mock.patch("builtins.open", new_callable=mock.mock_open)
 def test_log_file_process(mock_file, log_file_queue: mp.Queue):
     """
-    Verifies that queued log messages are written, quit messages terminate the
-    log task, and the file is flushed.
+    Verifies that queued log messages are written, quit messages terminate the log task,
+    and the file is flushed.
     """
     message = "This is a test\n"
     log_file_queue.put(message)
@@ -576,8 +576,12 @@ def test_ip_address_eq_prioritizes_ipv6_over_ipv4_and_host_name():
     Verifies that two addresses sharing an ipv6_address are equal even when
     their ipv4_address/host_name differ.
     """
-    address_1 = IPAddress(host_name="BK1", ipv4_address="1.1.1.1", ipv6_address="[fe80::1]")
-    address_2 = IPAddress(host_name="BK2", ipv4_address="2.2.2.2", ipv6_address="[fe80::1]")
+    address_1 = IPAddress(
+        host_name="BK1", ipv4_address="1.1.1.1", ipv6_address="[fe80::1]"
+    )
+    address_2 = IPAddress(
+        host_name="BK2", ipv4_address="2.2.2.2", ipv6_address="[fe80::1]"
+    )
 
     assert address_1 == address_2
 
@@ -620,8 +624,12 @@ def test_ip_address_merge_fills_in_missing_fields_without_conflict():
     Verifies merging two equal addresses fills in fields missing from
     either side and does not flag a conflict.
     """
-    existing = IPAddress(host_name=None, ipv4_address="1.1.1.1", ipv6_address="[fe80::1]")
-    candidate = IPAddress(host_name="BK3050-123456", ipv4_address=None, ipv6_address="[fe80::1]")
+    existing = IPAddress(
+        host_name=None, ipv4_address="1.1.1.1", ipv6_address="[fe80::1]"
+    )
+    candidate = IPAddress(
+        host_name="BK3050-123456", ipv4_address=None, ipv6_address="[fe80::1]"
+    )
 
     merged, conflict = existing.merge(candidate)
 
@@ -636,8 +644,12 @@ def test_ip_address_merge_flags_conflict_on_disagreeing_lower_priority_field():
     Verifies merging two addresses that share an ipv6_address but disagree
     on ipv4_address is flagged as a conflict and marked unvalidated.
     """
-    existing = IPAddress(ipv4_address="1.1.1.1", ipv6_address="[fe80::1]", valid_ip=True)
-    candidate = IPAddress(ipv4_address="2.2.2.2", ipv6_address="[fe80::1]", valid_ip=True)
+    existing = IPAddress(
+        ipv4_address="1.1.1.1", ipv6_address="[fe80::1]", valid_ip=True
+    )
+    candidate = IPAddress(
+        ipv4_address="2.2.2.2", ipv6_address="[fe80::1]", valid_ip=True
+    )
 
     merged, conflict = existing.merge(candidate)
 

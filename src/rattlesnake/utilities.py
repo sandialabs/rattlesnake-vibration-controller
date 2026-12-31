@@ -2,32 +2,32 @@
 This file contains a number of helper classes for use by rattlesnake files. This file
 can be imported by any file without circular imports.
 
-Rattlesnake Vibration Control Software
-Copyright (C) 2021  National Technology & Engineering Solutions of Sandia, LLC
-(NTESS). Under the terms of Contract DE-NA0003525 with NTESS, the U.S.
-Government retains certain rights in this software.
+Rattlesnake Vibration Control Software Copyright (C) 2021  National Technology &
+Engineering Solutions of Sandia, LLC (NTESS). Under the terms of Contract DE-NA0003525
+with NTESS, the U.S. Government retains certain rights in this software.
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+This program is free software: you can redistribute it and/or modify it under the terms
+of the GNU General Public License as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version.
 
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE.  See the GNU General Public License for more details.
 
-You should have received a copy of the GNU General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>.
+You should have received a copy of the GNU General Public License along with this
+program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
 from __future__ import annotations
 
 import collections
 import importlib.util
+import multiprocessing as mp
 import multiprocessing.managers  # pylint: disable=unused-import
+import multiprocessing.queues as mpqueue
 import multiprocessing.synchronize  # pylint: disable=unused-import
 import os
+import queue as thqueue
 import random
 import re
 import socket
@@ -36,9 +36,6 @@ import subprocess
 import sys
 import threading
 import time
-import multiprocessing as mp
-import multiprocessing.queues as mpqueue
-import queue as thqueue
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from enum import Enum
@@ -46,16 +43,16 @@ from types import ModuleType
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, TextIO, Tuple
 
 import netCDF4
-import requests
 import numpy as np
+import requests
 import scipy.signal as sig
 from openpyxl.worksheet.worksheet import Worksheet
 from scipy.interpolate import interp1d
 from scipy.io import loadmat
 
 if TYPE_CHECKING:
-    from rattlesnake.hardware.abstract_hardware import HardwareMetadata
     from rattlesnake.environment.abstract_environment import EnvironmentMetadata
+    from rattlesnake.hardware.abstract_hardware import HardwareMetadata
 
 # File lock for windows vs macos
 if sys.platform == "win32":
@@ -74,26 +71,25 @@ else:
 
 def open_and_lock_file(lock_filename: str, encoding: str = "utf-8") -> TextIO | None:
     """
-    Returns a new file if the filename is not a locked file. Returns None
-    if the file is in use by another program
+    Returns a new file if the filename is not a locked file. Returns None if the file is
+    in use by another program
 
-    The file is opened in append mode and an exclusive, non-blocking lock is
-    requested on it. If the lock is acquired, the file is truncated and the
-    current process id is written to it.
+    The file is opened in append mode and an exclusive, non-blocking lock is requested
+    on it. If the lock is acquired, the file is truncated and the current process id is
+    written to it.
 
     Parameters
     ----------
     lock_filename : str
-        Path to the lock file to open and lock. It is created if it does not
-        exist.
+        Path to the lock file to open and lock. It is created if it does not exist.
     encoding : str, optional
         Text encoding used to open the file. Defaults to "utf-8".
 
     Returns
     -------
     TextIO or None
-        The open, locked file handle, or ``None`` if another process already
-        holds the lock.
+        The open, locked file handle, or ``None`` if another process already holds the
+        lock.
 
     Unit Tests
     ----------
@@ -124,8 +120,8 @@ def unlock_file(lock_file: TextIO) -> None:
     Parameters
     ----------
     lock_file : TextIO
-        A file handle returned by ``open_and_lock_file``. The file is closed
-        even if releasing the lock fails.
+        A file handle returned by ``open_and_lock_file``. The file is closed even if
+        releasing the lock fails.
 
     Unit Tests
     ----------
@@ -182,8 +178,8 @@ def log_file_task(
 
     Messages are read from ``log_queue`` and written to a unique log file until
     ``shutdown_event`` is set or a ``GlobalCommands.QUIT`` message is received. Messages
-    containing " ERROR" are also printed to the console. This task is always run on
-    a seperate process, even when the ``RattlesnakeController`` is in threading mode.
+    containing " ERROR" are also printed to the console. This task is always run on a
+    seperate process, even when the ``RattlesnakeController`` is in threading mode.
 
     Parameters
     ----------
