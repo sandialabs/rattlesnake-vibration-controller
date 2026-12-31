@@ -124,12 +124,18 @@ def environment_metadata():
 
 
 # region log_file_task
+@mock.patch("rattlesnake.utilities.unlock_file")
+@mock.patch("rattlesnake.utilities.get_unique_log_filename")
 @mock.patch("builtins.open", new_callable=mock.mock_open)
-def test_log_file_process(mock_file, log_file_queue: mp.Queue):
+def test_log_file_process(
+    mock_file, mock_get_filename, mock_unlock, log_file_queue: mp.Queue
+):
     """
     Verifies that queued log messages are written, quit messages terminate the log task,
     and the file is flushed.
     """
+    # A mocked file has no real file descriptor, so it cannot be locked on Linux/macOS
+    mock_get_filename.return_value = (mock.MagicMock(), "Rattlesnake.log")
     message = "This is a test\n"
     log_file_queue.put(message)
     log_file_queue.put(GlobalCommands.QUIT)
@@ -144,12 +150,18 @@ def test_log_file_process(mock_file, log_file_queue: mp.Queue):
     mock_file().flush.assert_called()
 
 
+@mock.patch("rattlesnake.utilities.unlock_file")
+@mock.patch("rattlesnake.utilities.get_unique_log_filename")
 @mock.patch("builtins.open", new_callable=mock.mock_open)
-def test_log_file_process_replaces_extra_newlines(mock_file, log_file_queue: mp.Queue):
+def test_log_file_process_replaces_extra_newlines(
+    mock_file, mock_get_filename, mock_unlock, log_file_queue: mp.Queue
+):
     """
     Verifies that multi-line log messages replace all but the final newline
     with slash delimiters.
     """
+    # A mocked file has no real file descriptor, so it cannot be locked on Linux/macOS
+    mock_get_filename.return_value = (mock.MagicMock(), "Rattlesnake.log")
     log_file_queue.put("line 1\nline 2\nline 3\n")
     log_file_queue.put(GlobalCommands.QUIT)
 
@@ -503,13 +515,16 @@ def test_flush_queue_standard_queue(use_thread):
     """
     if use_thread:
         new_queue = thqueue.Queue
+        timeout = None
     else:
         new_queue = mp.Queue
+        # mp.Queue.put uses a background thread, so items may not be readable yet
+        timeout = 0.5
     q = new_queue()
     q.put("a")
     q.put("b")
 
-    assert flush_queue(q) == ["a", "b"]
+    assert flush_queue(q, timeout=timeout) == ["a", "b"]
     assert q.empty()
 
 
