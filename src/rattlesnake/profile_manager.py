@@ -109,6 +109,7 @@ class ProfileEvent:
 
         Unit Tests
         ----------
+        test_profile_event_init
         """
         self.timestamp = timestamp
         self.environment_name = environment_name
@@ -130,6 +131,7 @@ class ProfileEvent:
 
         Unit Tests
         ----------
+        test_profile_event_properties
         """
         return self._environment_type
 
@@ -141,11 +143,12 @@ class ProfileEvent:
         Returns
         -------
         str or None
-            Queue name of ``environment_name``, "Global" for controller-wide
-            commands, or ``None`` if it has not been assigned.
+            Queue name of ``environment_name``, "Global" for controller-wide commands,
+            or ``None`` if it has not been assigned.
 
         Unit Tests
         ----------
+        test_profile_event_properties
         """
         return self._queue_name
 
@@ -172,6 +175,12 @@ class ProfileEvent:
 
         Unit Tests
         ----------
+        test_profile_event_validate_global_events
+        test_profile_event_validate_start_environment_instruction
+        test_profile_event_validate_start_environment_instruction_wrong_name
+        test_profile_event_validate_start_environment_instruction_wrong_type
+        test_profile_event_validate_environment_profile_command
+        test_profile_event_validate_environment_profile_command_wrong_data
         """
         # Check if environment_name is a string
         if not isinstance(self.environment_name, str):
@@ -270,6 +279,8 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_init
+        test_profile_manager_command_map
         """
         self._log_file_queue = queue_container.log_file_queue
         self._controller_command_queue = queue_container.controller_command_queue
@@ -299,6 +310,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_properties
         """
         return self._log_file_queue
 
@@ -314,6 +326,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_properties
         """
         return self._controller_command_queue
 
@@ -340,6 +353,9 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_validate_profile_list
+        test_profile_manager_validate_profile_list_sorts_by_timestamp
+        test_profile_manager_validate_profile_list_unimplemented_command
         """
         for profile_event in profile_event_list:
             if not isinstance(profile_event, ProfileEvent):
@@ -373,6 +389,8 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_start_profile
+        test_profile_manager_start_profile_empty_list
         """
         self.log("Starting Profile")
         self.profile_timers = []
@@ -419,6 +437,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_fire_profile_event
         """
         self.log(f"Profile Firing Event {queue_name} {command} {data}")
         self.command_map[command](queue_name, command, data)
@@ -432,6 +451,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_stop_profile
         """
         self.log("Stopping Profile")
         for timer in self.profile_timers:
@@ -459,6 +479,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_stop_hardware
         """
         self.controller_command_queue.put(
             TASK_NAME, (GlobalCommands.STOP_HARDWARE, None)
@@ -484,6 +505,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_start_streaming
         """
         self.controller_command_queue.put(
             TASK_NAME, (GlobalCommands.START_STREAMING, False)
@@ -506,6 +528,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_stop_streaming
         """
         self.controller_command_queue.put(
             TASK_NAME, (GlobalCommands.STOP_STREAMING, None)
@@ -530,6 +553,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_start_environment
         """
         instructions = data
         self.controller_command_queue.put(
@@ -555,6 +579,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_stop_environment
         """
         self.controller_command_queue.put(
             TASK_NAME, (GlobalCommands.STOP_ENVIRONMENT, queue_name)
@@ -579,6 +604,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_send_environment_command
         """
         self.controller_command_queue.put(
             TASK_NAME,
@@ -595,6 +621,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_fire_closeout_event
         """
         self.controller_command_queue.put(
             TASK_NAME, (GlobalCommands.PROFILE_CLOSEOUT, None)
@@ -611,6 +638,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_log
         """
         self.log_file_queue.put(f"{datetime.now()}: {TASK_NAME} -- {message}\n")
 

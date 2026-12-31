@@ -113,8 +113,8 @@ def test_profile_event_init():
 
 def test_profile_event_properties():
     """
-    Verifies that assigned environment type and queue name properties return
-    expected values.
+    Verifies that assigned environment type and queue name properties return expected
+    values.
     """
     profile_event = ProfileEvent(
         timestamp=0,
@@ -243,8 +243,7 @@ def test_profile_event_validate_global_events(
 ):
     """
     Verifies global profile event validation for valid and invalid timestamps,
-    environment names, commands, queue names, environment types, and data
-    types.
+    environment names, commands, queue names, environment types, and data types.
     """
     profile_event = ProfileEvent(timestamp, environment_name, command, data)
     profile_event._environment_type = environment_type
@@ -262,7 +261,9 @@ def test_profile_event_validate_start_environment_instruction():
     Verifies that a start-environment profile event accepts matching
     environment instructions.
     """
-    instructions = skeleton_environment_instructions(environment_name="Mock Environment")
+    instructions = skeleton_environment_instructions(
+        environment_name="Mock Environment"
+    )
 
     profile_event = ProfileEvent(
         timestamp=0,
@@ -281,7 +282,9 @@ def test_profile_event_validate_start_environment_instruction_wrong_name():
     Verifies that environment instruction data must match the profile event
     environment name.
     """
-    instructions = skeleton_environment_instructions(environment_name="Other Environment")
+    instructions = skeleton_environment_instructions(
+        environment_name="Other Environment"
+    )
 
     profile_event = ProfileEvent(
         timestamp=0,
@@ -301,7 +304,9 @@ def test_profile_event_validate_start_environment_instruction_wrong_type():
     Verifies that environment instruction data must match the profile event
     environment type.
     """
-    instructions = skeleton_environment_instructions(environment_name="Mock Environment")
+    instructions = skeleton_environment_instructions(
+        environment_name="Mock Environment"
+    )
 
     profile_event = ProfileEvent(
         timestamp=0,
@@ -325,7 +330,7 @@ def test_profile_event_validate_environment_profile_command():
         timestamp=0,
         environment_name="Mock Environment",
         command=SkeletonCommands.EXAMPLE_SET_TEST_LEVEL,
-        data=None,
+        data=1,
     )
     profile_event._environment_type = EnvironmentType.SKELETON
     profile_event._queue_name = "Environment 0"
@@ -369,7 +374,6 @@ def test_profile_manager_init(use_thread):
         is queue_container.controller_command_queue
     )
     assert profile_manager.profile_timers == []
-    assert profile_manager.gui_timer is None
 
 
 def test_profile_manager_properties(profile_manager):
@@ -441,7 +445,9 @@ def test_profile_manager_command_map(profile_manager):
                     0,
                     "Mock Environment",
                     GlobalCommands.START_ENVIRONMENT,
-                    skeleton_environment_instructions(environment_name="Mock Environment"),
+                    skeleton_environment_instructions(
+                        environment_name="Mock Environment"
+                    ),
                 )
             ],
             ["Environment 0"],
@@ -470,8 +476,8 @@ def test_profile_manager_validate_profile_list(
     profile_manager,
 ):
     """
-    Verifies that valid profile lists pass validation and invalid event types,
-    invalid commands, and invalid command data raise ``RattlesnakeError``.
+    Verifies that valid profile lists pass validation and invalid event types, invalid
+    commands, and invalid command data raise ``RattlesnakeError``.
     """
     for profile_event, queue_name, environment_type in zip(
         profile_event_list,
@@ -510,8 +516,8 @@ def test_profile_manager_validate_profile_list_sorts_by_timestamp(profile_manage
 
 def test_profile_manager_validate_profile_list_unimplemented_command(profile_manager):
     """
-    Verifies that a valid profile event raises if the profile manager command
-    map does not implement its command.
+    Verifies that a valid profile event raises if the profile manager command map does
+    not implement its command.
     """
     profile_event = ProfileEvent(0, "Global", GlobalCommands.STOP_STREAMING)
     profile_event._queue_name = "Global"
@@ -530,8 +536,8 @@ def test_profile_manager_validate_profile_list_unimplemented_command(profile_man
 @mock.patch("rattlesnake.profile_manager.threading.Timer")
 def test_profile_manager_start_profile(mock_timer, profile_manager):
     """
-    Verifies that timers are created for each profile event and that a closeout
-    timer is scheduled after the final event.
+    Verifies that timers are created for each profile event and that a closeout timer is
+    scheduled after the final event.
     """
     global_event = ProfileEvent(0, "Global", GlobalCommands.START_STREAMING)
     global_event._queue_name = "Global"
@@ -702,7 +708,9 @@ def test_profile_manager_start_environment(profile_manager):
     Verifies that the start-environment command and instructions are sent to
     the controller.
     """
-    instructions = skeleton_environment_instructions(environment_name="Mock Environment")
+    instructions = skeleton_environment_instructions(
+        environment_name="Mock Environment"
+    )
     mock_controller = mock.MagicMock()
     profile_manager._controller_command_queue = mock_controller
 

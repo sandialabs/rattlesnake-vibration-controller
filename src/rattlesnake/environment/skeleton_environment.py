@@ -54,7 +54,7 @@ class SkeletonCommands(EnvironmentCommands):
     VALID_PROFILE_COMMANDS = (EXAMPLE_SET_TEST_LEVEL, EXAMPLE_FLOAT_COMMAND)
 
     VALID_DATA = {
-        EXAMPLE_SET_TEST_LEVEL: float,
+        EXAMPLE_SET_TEST_LEVEL: (int, float),
         EXAMPLE_FLOAT_COMMAND: float,
     }
 
