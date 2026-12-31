@@ -22,12 +22,9 @@ from __future__ import annotations
 
 import collections
 import importlib.util
-import multiprocessing as mp
 import multiprocessing.managers  # pylint: disable=unused-import
-import multiprocessing.queues as mpqueue
 import multiprocessing.synchronize  # pylint: disable=unused-import
 import os
-import queue as thqueue
 import random
 import re
 import socket
@@ -36,6 +33,9 @@ import subprocess
 import sys
 import threading
 import time
+import multiprocessing as mp
+import multiprocessing.queues as mpqueue
+import queue as thqueue
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from enum import Enum
@@ -43,16 +43,16 @@ from types import ModuleType
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, TextIO, Tuple
 
 import netCDF4
-import numpy as np
 import requests
+import numpy as np
 import scipy.signal as sig
 from openpyxl.worksheet.worksheet import Worksheet
 from scipy.interpolate import interp1d
 from scipy.io import loadmat
 
 if TYPE_CHECKING:
-    from rattlesnake.environment.abstract_environment import EnvironmentMetadata
     from rattlesnake.hardware.abstract_hardware import HardwareMetadata
+    from rattlesnake.environment.abstract_environment import EnvironmentMetadata
 
 # File lock for windows vs macos
 if sys.platform == "win32":

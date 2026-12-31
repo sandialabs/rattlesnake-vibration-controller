@@ -60,8 +60,8 @@ def mock_environment_metadata():
 # region netCDF Metadata Loading and Saving
 def test_load_metadata_from_netcdf(hardware_type, environment_type):
     """
-    Verifies that hardware metadata and environment metadata are loaded from a
-    netCDF dataset using the registered metadata classes.
+    Verifies that hardware metadata and environment metadata are loaded from a netCDF
+    dataset using the registered metadata classes.
     """
     dataset = mock.MagicMock()
     dataset.hardware = hardware_type.value
@@ -111,11 +111,10 @@ def test_load_metadata_from_netcdf(hardware_type, environment_type):
 
 def test_load_metadata_from_netcdf_discovers_legacy_environment_type(
     hardware_type,
-    environment_type,
 ):
     """
-    Verifies that old netCDF files without explicit environment type variables
-    use legacy environment type discovery.
+    Verifies that old netCDF files without explicit environment type variables use
+    legacy environment type discovery.
     """
     dataset = mock.MagicMock()
     dataset.hardware = hardware_type.value
@@ -170,8 +169,7 @@ def test_discover_environment_type_in_old_netcdf(
     expected_environment_type,
 ):
     """
-    Verifies that known legacy netCDF attributes map to expected environment
-    types.
+    Verifies that known legacy netCDF attributes map to expected environment types.
     """
     group = SimpleNamespace()
     setattr(group, attribute_name, True)
@@ -211,7 +209,7 @@ def build_metadata_workbook(hardware_type, environment_type):
     environment_sheet.cell(1, 1, "Control Type")
     environment_sheet.cell(1, 2, environment_type.name)
     environment_sheet.cell(2, 1, "Example Window Size")
-    environment_sheet.cell(2, 2, "Example Window Size")
+    environment_sheet.cell(2, 2, "1")
 
     profile_sheet = workbook.create_sheet("Test Profile")
     profile_sheet.cell(1, 1, "Time (s)")
