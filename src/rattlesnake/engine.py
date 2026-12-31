@@ -170,9 +170,6 @@ class RattlesnakeController:
         Whether public API operations wait for process ready and active events.
     timeout : float
         Timeout used by blocking wait operations.
-
-    Unit Tests
-    ----------
     """
 
     def __init__(self, *, threaded: bool = THREADING, timeout: float = 40) -> None:
@@ -196,7 +193,6 @@ class RattlesnakeController:
         Unit Tests
         ----------
         test_rattlesnake_init
-
         test_rattlesnake_properties
         """
         # Shutdown behavior
@@ -669,7 +665,6 @@ class RattlesnakeController:
         Unit Tests
         ----------
         test_rattlesnake_wait_for_events
-
         test_rattlesnake_wait_for_events_alive_ping_resets_timeout
         """
         start_time = time.time()
@@ -750,9 +745,7 @@ class RattlesnakeController:
         Unit Tests
         ----------
         test_rattlesnake_load_from_netcdf_template
-
         test_rattlesnake_load_from_workbook_template
-
         test_rattlesnake_load_template_permission_error
         """
         filename, filetype = os.path.splitext(filepath)
@@ -833,7 +826,6 @@ class RattlesnakeController:
         Unit Tests
         ----------
         test_rattlesnake_save_to_template
-
         test_rattlesnake_save_to_template_invalid_extension
         """
         filename, filetype = os.path.splitext(filepath)
@@ -1173,7 +1165,6 @@ class RattlesnakeController:
         Unit Tests
         ----------
         test_rattlesnake_initialize_system_id
-
         test_rattlesnake_start_system_id_unknown_environment
         """
         if self.state not in (

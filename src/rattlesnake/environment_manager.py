@@ -1,3 +1,27 @@
+"""
+Manager for the Rattlesnake environment processes.
+
+This module defines the class responsible for starting and closing environment
+processes, assigning their queues and events, sending them hardware, environment, and
+system identification metadata, and validating the metadata, instructions, and profile
+events that apply to them.
+
+Rattlesnake Vibration Control Software Copyright (C) 2021  National Technology &
+Engineering Solutions of Sandia, LLC (NTESS). Under the terms of Contract DE-NA0003525
+with NTESS, the U.S. Government retains certain rights in this software.
+
+This program is free software: you can redistribute it and/or modify it under the terms
+of the GNU General Public License as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along with this
+program.  If not, see <https://www.gnu.org/licenses/>.
+"""
+
 import copy
 import multiprocessing.synchronize  # pylint: disable=unused-import
 import threading
@@ -123,6 +147,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_init
         """
         self.queue_names = []  # Static name for dictionary keys, process names, etc
         self.environment_names = {}  # Name of environment for Ui purposes
@@ -176,6 +201,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_available_queues
         """
         all_queue_names = list(self.queue_container.environment_command_queues.keys())
         return [
@@ -197,6 +223,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_num_queues
         """
         return len(self.queue_names) + len(self.available_queues)
 
@@ -212,6 +239,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_queue_names_dict
         """
         return {
             self.environment_names[queue_name]: queue_name
@@ -232,6 +260,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_log
         """
         self.queue_container.log_file_queue.put(
             f"{datetime.now()}: {TASK_NAME} -- {message}\n"
@@ -250,6 +279,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_ready_event_list
         """
         ready_event_list = [
             self.environment_ready_events[queue_name] for queue_name in self.queue_names
@@ -268,6 +298,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_active_event_list
         """
         active_event_list = [
             self.environment_active_events[queue_name]
@@ -290,6 +321,8 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_acquisition_ready_environments_non_sysid
+        test_environment_manager_acquisition_ready_environments_sysid
         """
         acquisition_ready_environments = {}
         for queue_name, environment_type in self.environment_types.items():
@@ -313,6 +346,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_sysid_active_environments
         """
         sysid_active_list = []
         for queue_name, environment_name in self.environment_names.items():
@@ -347,6 +381,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_clear_sysid_events
         """
         for queue_name in self.queue_names:
             self.environment_sysid_stored_events[queue_name].clear()
@@ -366,6 +401,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_initialize_hardware
         """
         self.log("Initializing Hardware")
         for queue_name in self.queue_names:
@@ -409,6 +445,8 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_initialize_environments
+        test_environment_manager_initialize_environments_clears_sysid_events
         """
         # TODO: Remove this, set an equivalency to a sysid data container to
         # see if this needs to be cleared
@@ -497,6 +535,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_initialize_system_id
         """
         environment_metadata_dict = copy.deepcopy(self.environment_metadata)
         environment_metadata = environment_metadata_dict[queue_name]
@@ -590,6 +629,8 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_validate_environment_metadata
+        test_environment_manager_validate_environment_metadata_real_metadata
         """
         # Check if there are available queues
         if len(metadata_list) > self.num_queues:
@@ -653,6 +694,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_validate_system_id_metadata
         """
         if not isinstance(sysid_metadata, SysIdMetadata):
             raise RattlesnakeError(
@@ -692,8 +734,8 @@ class EnvironmentManager:
         Returns
         -------
         str
-            Queue name of the environment. This is used to send the system identification
-            package to the environment after validation.
+            Queue name of the environment. This is used to send the system
+            identification package to the environment after validation.
 
         Raises
         ------
@@ -711,6 +753,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_validate_system_id_package
         """
         try:
             queue_name = self.queue_names_dict[environment_name]
@@ -797,6 +840,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_validate_instructions
         """
         # Validate class
         if not isinstance(instructions, EnvironmentInstructions):
@@ -855,6 +899,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_validate_profile_events
         """
         for profile_event in profile_events_list:
             # Validate class
@@ -888,6 +933,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_clear_environment
         """
         self.queue_names = []
         self.environment_types = {}
@@ -925,6 +971,8 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_add_environment
+        test_environment_manager_add_environment_error
         """
 
         # Find the first available queue for the environment
@@ -1018,6 +1066,8 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_remove_environment
+        test_environment_manager_remove_environment_invalid_queue_name
         """
         # Check if index corresponds to an existing environment
         if queue_name in self.queue_names:
@@ -1071,6 +1121,7 @@ class EnvironmentManager:
 
         Unit Tests
         ----------
+        test_environment_manager_close_environment
         """
         for queue_name, environment_process in self.environment_processes.items():
             self.queue_container.environment_command_queues[queue_name].put(

@@ -8,7 +8,6 @@ from rattlesnake.environment.abstract_environment import (
     EnvironmentInstructions,
     EnvironmentMetadata,
 )
-from rattlesnake.environment.environment_registry import SYSID_ENVIRONMENTS
 from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.environment_manager import EnvironmentManager
 from rattlesnake.process.abstract_sysid_data_analysis import (
@@ -26,24 +25,13 @@ from rattlesnake.testing.mock_utilities import (
 )
 from rattlesnake.utilities import GlobalCommands, RattlesnakeError
 
-
-def first_sysid_environment_type():
-    """
-    Return one registered system-identification environment type.
-
-    Tests that require a system-identification environment are skipped if the
-    registry does not contain any system-identification environments.
-    """
-    if not SYSID_ENVIRONMENTS:
-        pytest.skip("No system-identification environments are registered")
-
-    return SYSID_ENVIRONMENTS[0]
-
-
 # endregion
 
 
 # region Fixtures
+SYSID_ENVIRONMENT_TYPE = EnvironmentType.SYSID_SKELETON
+
+
 @pytest.fixture(params=[True, False], ids=["threaded", "non_threaded"])
 def environment_manager(request):
     """
@@ -83,7 +71,7 @@ def environment_instructions():
 # endregion
 
 
-# region Initialization and Properties
+# region Initialization
 @pytest.mark.parametrize("use_thread", [True, False])
 def test_environment_manager_init(use_thread):
     """
@@ -211,8 +199,7 @@ def test_environment_manager_log(mock_datetime, environment_manager):
 # region State Sync
 def test_environment_manager_ready_event_list(environment_manager):
     """
-    Verifies that the ready event list contains events for assigned
-    environments.
+    Verifies that the ready event list contains events for assigned environments.
     """
     environment_manager.queue_names = ["Environment 0", "Environment 1"]
 
@@ -254,10 +241,8 @@ def test_environment_manager_acquisition_ready_environments_sysid(
     Verifies that system-identification environments are acquisition ready only
     when system-identification data has been stored.
     """
-    sysid_environment_type = first_sysid_environment_type()
-
     environment_manager.queue_names = ["Environment 0"]
-    environment_manager.environment_types = {"Environment 0": sysid_environment_type}
+    environment_manager.environment_types = {"Environment 0": SYSID_ENVIRONMENT_TYPE}
 
     environment_manager.environment_sysid_stored_events["Environment 0"].clear()
     assert environment_manager.acquisition_ready_environments == {
@@ -303,27 +288,13 @@ def test_environment_manager_clear_sysid_events(environment_manager):
     ].is_set()
 
 
-def test_environment_manager_set_ready_events(environment_manager):
-    """
-    Verifies that assigned environment ready events are set.
-    """
-    environment_manager.queue_names = ["Environment 0", "Environment 1"]
-    environment_manager.environment_ready_events["Environment 0"].clear()
-    environment_manager.environment_ready_events["Environment 1"].clear()
-
-    environment_manager.set_ready_events()
-
-    assert environment_manager.environment_ready_events["Environment 0"].is_set()
-    assert environment_manager.environment_ready_events["Environment 1"].is_set()
-
-
 def test_environment_manager_initialize_hardware(
     environment_manager,
     hardware_metadata,
 ):
     """
-    Verifies that hardware initialization commands are sent to assigned
-    environment queues.
+    Verifies that hardware initialization commands are sent to assigned environment
+    queues.
     """
     environment_manager.queue_names = ["Environment 0", "Environment 1"]
 
@@ -352,8 +323,8 @@ def test_environment_manager_initialize_hardware(
 
 def test_environment_manager_initialize_system_id(environment_manager):
     """
-    Verifies that system-identification metadata is copied into environment
-    metadata and an initialize command is sent to the environment.
+    Verifies that system-identification metadata is copied into environment metadata and
+    an initialize command is sent to the environment.
     """
     queue_name = "Environment 0"
     sysid_metadata = mock.MagicMock(spec=SysIdMetadata)
@@ -435,8 +406,8 @@ def test_environment_manager_initialize_environments(
 ):
     """
     Verifies that environments are matched to existing processes by name
-    (case-insensitively, and only when the type also matches), new
-    environments are added, and unmatched environments are removed.
+    (case-insensitively, and only when the type also matches), new environments are
+    added, and unmatched environments are removed.
     """
     metadata = skeleton_environment_metadata(environment_name="New Environment")
     metadata_list = [metadata]
@@ -515,8 +486,8 @@ def test_environment_manager_initialize_environments_clears_sysid_events(
     hardware_metadata,
 ):
     """
-    Verifies that environment initialization clears stale system-identification
-    stored events.
+    Verifies that environment initialization clears stale system-identification stored
+    events.
     """
     environment_manager.queue_names = ["Environment 0"]
     environment_manager.environment_names = {"Environment 0": "Skeleton Environment"}
@@ -585,8 +556,8 @@ def test_environment_manager_validate_environment_metadata(
     hardware_metadata,
 ):
     """
-    Verifies valid metadata passes validation and invalid object types,
-    duplicate names, or too many environments raise ``RattlesnakeError``.
+    Verifies valid metadata passes validation and invalid object types, duplicate names,
+    or too many environments raise ``RattlesnakeError``.
     """
     environment_manager.queue_names = ["Environment 0", "Environment 1"]
 
@@ -649,15 +620,13 @@ def test_environment_manager_validate_system_id_metadata(
     """
     Verifies system-identification metadata validation.
     """
-    sysid_environment_type = first_sysid_environment_type()
-
     environment_manager.queue_names = ["Environment 0"]
     environment_manager.environment_names = (
         {"Environment 0": "Skeleton Environment"} if environment_exists else {}
     )
     environment_manager.environment_types = {
         "Environment 0": (
-            sysid_environment_type
+            SYSID_ENVIRONMENT_TYPE
             if environment_supports_sysid
             else EnvironmentType.NONE
         )
@@ -707,15 +676,13 @@ def test_environment_manager_validate_system_id_package(
     """
     Verifies system-identification package validation.
     """
-    sysid_environment_type = first_sysid_environment_type()
-
     environment_manager.queue_names = ["Environment 0"]
     environment_manager.environment_names = (
         {"Environment 0": "Skeleton Environment"} if environment_exists else {}
     )
     environment_manager.environment_types = {
         "Environment 0": (
-            sysid_environment_type if supports_sysid else EnvironmentType.NONE
+            SYSID_ENVIRONMENT_TYPE if supports_sysid else EnvironmentType.NONE
         )
     }
 
@@ -806,9 +773,7 @@ def test_environment_manager_validate_instructions(
     Verifies that valid instructions return a queue name and invalid
     instruction inputs raise ``RattlesnakeError``.
     """
-    sysid_environment_type = (
-        first_sysid_environment_type() if sysid_environment else None
-    )
+    sysid_environment_type = SYSID_ENVIRONMENT_TYPE if sysid_environment else None
     stored_environment_type = (
         sysid_environment_type if sysid_environment else EnvironmentType.NONE
     )
@@ -982,8 +947,8 @@ def test_environment_manager_add_environment_error(
     hardware_metadata,
 ):
     """
-    Verifies that adding an environment raises ``RattlesnakeError`` when no
-    queues are available.
+    Verifies that adding an environment raises ``RattlesnakeError`` when no queues are
+    available.
     """
     metadata = skeleton_environment_metadata()
 
