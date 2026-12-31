@@ -5,7 +5,6 @@ import pytest
 from rattlesnake.environment.abstract_environment import EnvironmentInstructions
 from rattlesnake.environment.environment_registry import ENVIRONMENT_COMMANDS
 from rattlesnake.environment.environment_utilities import EnvironmentType
-from rattlesnake.environment.time_environment import TimeCommands
 from rattlesnake.environment.skeleton_environment import SkeletonCommands
 from rattlesnake.profile_manager import (
     EXTRA_CLOSEOUT_TIME,

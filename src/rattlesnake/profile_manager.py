@@ -1,43 +1,41 @@
-"""Classes for validating and running a test profile of timed events.
+"""
+Classes for validating and running a test profile of timed events.
 
-A profile event list schedules commands (e.g., start/stop an environment,
-start/stop streaming) to be fired at specific timestamps during a test.
+A profile event list schedules commands (e.g., start/stop an environment, start/stop
+streaming) to be fired at specific timestamps during a test.
 
-Rattlesnake Vibration Control Software
-Copyright (C) 2021  National Technology & Engineering Solutions of Sandia, LLC
-(NTESS). Under the terms of Contract DE-NA0003525 with NTESS, the U.S.
-Government retains certain rights in this software.
+Rattlesnake Vibration Control Software Copyright (C) 2021  National Technology &
+Engineering Solutions of Sandia, LLC (NTESS). Under the terms of Contract DE-NA0003525
+with NTESS, the U.S. Government retains certain rights in this software.
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+This program is free software: you can redistribute it and/or modify it under the terms
+of the GNU General Public License as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version.
 
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE.  See the GNU General Public License for more details.
 
-You should have received a copy of the GNU General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>.
+You should have received a copy of the GNU General Public License along with this
+program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
-import threading
 import multiprocessing.queues as mp_queues
+import threading
 from datetime import datetime
 from enum import Enum
 from typing import Any, List
 
+from rattlesnake.environment.abstract_environment import EnvironmentInstructions
+from rattlesnake.environment.environment_registry import ENVIRONMENT_COMMANDS
+from rattlesnake.environment.environment_utilities import EnvironmentType
+from rattlesnake.user_interface.ui_utilities import UICommands
 from rattlesnake.utilities import (
     GlobalCommands,
     QueueContainer,
     RattlesnakeError,
     VerboseMessageQueue,
 )
-from rattlesnake.environment.environment_utilities import EnvironmentType
-from rattlesnake.user_interface.ui_utilities import UICommands
-from rattlesnake.environment.abstract_environment import EnvironmentInstructions
-from rattlesnake.environment.environment_registry import ENVIRONMENT_COMMANDS
 
 EXTRA_CLOSEOUT_TIME = 0.1  # Adds seconds to let the last profile event happen
 TASK_NAME = "Profile Manager"
