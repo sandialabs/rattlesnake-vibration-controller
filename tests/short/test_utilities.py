@@ -6,6 +6,7 @@ from rattlesnake.testing.mock_utilities import (
 )
 import multiprocessing as mp
 import threading
+import time
 import queue as thqueue
 import random
 import string
@@ -242,3 +243,34 @@ def test_verbose_queue_close(verbose_fixture):
     verbose_queue.join_thread()
 
     assert True
+
+
+class _NoQsizeQueue(thqueue.Queue):
+    """A queue whose qsize() raises like multiprocessing.Queue does on macOS."""
+
+    def qsize(self):
+        raise NotImplementedError
+
+
+@pytest.mark.parametrize("queue_class", [thqueue.Queue, _NoQsizeQueue])
+def test_gui_queue_cleanup_keeps_newest_items(queue_class):
+    """gui_queue_cleanup trims to the newest items, with or without qsize()."""
+    from rattlesnake.utilities import gui_queue_cleanup
+
+    q = queue_class()
+    for i in range(20):
+        q.put(i)
+    shutdown = threading.Event()
+    thread = threading.Thread(
+        target=gui_queue_cleanup, args=(q, shutdown, lambda: False, 5, 0.01)
+    )
+    thread.start()
+    try:
+        deadline = time.time() + 5
+        while len(q.queue) > 5 and time.time() < deadline:
+            time.sleep(0.01)
+    finally:
+        shutdown.set()
+        thread.join(timeout=5)
+    assert not thread.is_alive()
+    assert list(q.queue) == list(range(15, 20))

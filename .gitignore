@@ -48,3 +48,5 @@ _build/
 output.html
 # Written by hatch_build.py at build time.
 src/rattlesnake/_commit.py
+# ignore the Linux container dev environment (see .linux/README.md)
+.linux/
