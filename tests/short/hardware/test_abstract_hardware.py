@@ -26,6 +26,7 @@ from rattlesnake.hardware.skeleton_hardware import (
 from rattlesnake.user_interface.ui_utilities import HardwareAssistModules
 from rattlesnake.testing.mock_utilities import (
     IMPLEMENTED_HARDWARE,
+    SAVED_HARDWARE_PLACEHOLDERS,
     instantiate_with_mocks,
     mock_channel_list,
     skeleton_hardware_metadata,
@@ -325,6 +326,9 @@ def test_hardware_metadata_save_metadata_to_workbook(
     assert hardware_worksheet.cell(3, 2).value == str(hardware_metadata.sample_rate)
     assert hardware_worksheet.cell(4, 2).value == str(hardware_metadata.time_per_read)
     assert hardware_worksheet.cell(5, 2).value == str(hardware_metadata.time_per_write)
+    assert hardware_worksheet.cell(7, 2).value == str(
+        hardware_metadata.output_oversample
+    )
 
 
 @pytest.mark.parametrize("hardware_type", IMPLEMENTED_HARDWARE)
@@ -332,10 +336,10 @@ def test_hardware_metadata_load_save_workbook(
     hardware_type, channel_list: List[Channel]
 ):
     """
-    Saves skeleton hardware metadata to an Excel workbook and then loads it
-    back into a metadata object. Verifies that the loaded metadata preserves
-    the expected hardware type, timing parameters, output oversampling, and
-    channel list length.
+    Saves metadata subclasses from the hardware registry to an Excel workbook
+    and then loads them back. Verifies that the values shared by all hardware
+    are preserved: hardware type, channel list, sample rate, timing
+    parameters, and output oversampling.
     """
     metadata_class = HARDWARE_METADATA[hardware_type]
 
@@ -345,6 +349,8 @@ def test_hardware_metadata_load_save_workbook(
         sample_rate=1024,
         time_per_read=0.25,
         time_per_write=0.125,
+        output_oversample=10,
+        **SAVED_HARDWARE_PLACEHOLDERS,
     )
 
     workbook = openpyxl.Workbook()
@@ -354,11 +360,12 @@ def test_hardware_metadata_load_save_workbook(
 
     loaded_metadata = metadata_class.load_metadata_from_workbook(workbook)
 
+    assert loaded_metadata.hardware_type == hardware_metadata.hardware_type
     assert loaded_metadata.sample_rate == hardware_metadata.sample_rate
     assert loaded_metadata.time_per_read == hardware_metadata.time_per_read
     assert loaded_metadata.time_per_write == hardware_metadata.time_per_write
     assert loaded_metadata.output_oversample == hardware_metadata.output_oversample
-    assert len(loaded_metadata.channel_list) == len(hardware_metadata.channel_list)
+    assert loaded_metadata.channel_list == hardware_metadata.channel_list
 
 
 def test_hardware_metadata_save_metadata_to_netcdf_contents(
@@ -398,10 +405,10 @@ def test_hardware_metadata_load_save_netcdf(
     tmp_path,
 ):
     """
-    Saves skeleton hardware metadata to a netCDF dataset and then loads it
-    back into a metadata object. Verifies that the loaded metadata preserves
-    the expected hardware type, sample rate, timing parameters, output
-    oversampling, and channel list length.
+    Saves metadata subclasses from the hardware registry to a netCDF dataset
+    and then loads them back. Verifies that the values shared by all hardware
+    are preserved: hardware type, channel list, sample rate, timing
+    parameters, and output oversampling.
     """
     metadata_class = HARDWARE_METADATA[hardware_type]
 
@@ -411,6 +418,8 @@ def test_hardware_metadata_load_save_netcdf(
         sample_rate=1024,
         time_per_read=0.25,
         time_per_write=0.125,
+        output_oversample=10,
+        **SAVED_HARDWARE_PLACEHOLDERS,
     )
 
     path = tmp_path / "hardware_metadata.nc4"
@@ -421,6 +430,7 @@ def test_hardware_metadata_load_save_netcdf(
     with nc4.Dataset(path, "r") as dataset:
         loaded_metadata = metadata_class.load_metadata_from_netcdf(dataset)
 
+    assert loaded_metadata.hardware_type == hardware_metadata.hardware_type
     assert loaded_metadata.sample_rate == hardware_metadata.sample_rate
     assert loaded_metadata.time_per_read == pytest.approx(
         hardware_metadata.samples_per_read / hardware_metadata.sample_rate
@@ -429,7 +439,7 @@ def test_hardware_metadata_load_save_netcdf(
         hardware_metadata.samples_per_write / hardware_metadata.output_sample_rate
     )
     assert loaded_metadata.output_oversample == hardware_metadata.output_oversample
-    assert len(loaded_metadata.channel_list) == len(hardware_metadata.channel_list)
+    assert loaded_metadata.channel_list == hardware_metadata.channel_list
 
 
 # endregion
