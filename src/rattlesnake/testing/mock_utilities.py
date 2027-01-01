@@ -265,8 +265,11 @@ def keyboard_interrupt():
 
 
 # region Hardware
+# TODO: Need to get NIDAQmx on test server
 IMPLEMENTED_HARDWARE = [
-    hardware for hardware in HardwareType if hardware not in UNIMPLEMENTED_HARDWARE
+    hardware
+    for hardware in HardwareType
+    if hardware not in (*UNIMPLEMENTED_HARDWARE, HardwareType.NI_DAQMX)
 ]
 
 # Hardware specific metadata arguments that get written to workbooks and netCDF files.
