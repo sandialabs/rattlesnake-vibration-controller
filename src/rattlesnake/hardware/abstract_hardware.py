@@ -54,6 +54,7 @@ class HardwareMetadata:
 
     Unit Tests
     ----------
+    test_hardware_metadata
     """
 
     def __init__(
@@ -87,6 +88,7 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_init
         """
         self.hardware_type = hardware_type
         self._channel_list = channel_list
@@ -108,6 +110,7 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_channel_list_property
         """
         return self._channel_list
 
@@ -127,6 +130,7 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_samples_per_read
         """
         return round(self.sample_rate * self.time_per_read)
 
@@ -143,6 +147,7 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_samples_per_write
         """
         return round(self.sample_rate * self.time_per_write * self.output_oversample)
 
@@ -158,6 +163,7 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_nyquist_frequency
         """
         return self.sample_rate / 2
 
@@ -173,6 +179,7 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_output_sample_rate
         """
         return self.sample_rate * self.output_oversample
 
@@ -199,6 +206,8 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_validate_truth
+        test_hardware_metadata_validate_duplicate_channels
         """
         if len(self.channel_list) != len(set(self.channel_list)):
             raise RattlesnakeError("Duplicate channels found in channel_list")
@@ -237,6 +246,7 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_valid_channel_dict
         """
         valid_dict = {}
         for attr in Channel().channel_attr_list:
@@ -260,6 +270,7 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_assist_mode_modules
         """
         assist_modules = {}
         for attr in Channel().channel_attr_list:
@@ -291,6 +302,7 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_load_save_netcdf
         """
         channel_table = netcdf_dataset["channels"]
 
@@ -329,6 +341,7 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_save_channel_table_to_workbook
         """
         worksheet = workbook.active
         worksheet.title = "Channel Table"
@@ -409,6 +422,8 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_load_channel_table_from_workbook
+        test_hardware_metadata_load_channel_table_from_workbook_multiple_channel_sheets
         """
         sheets = workbook.sheetnames
 
@@ -458,6 +473,7 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_save_blank_hardware_to_workbook
         """
         if "Hardware" in workbook.sheetnames:
             hardware_worksheet = workbook["Hardware"]
@@ -579,6 +595,7 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_load_save_workbook
         """
         channel_list = cls.load_channel_table_from_workbook(workbook)
 
@@ -638,6 +655,8 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_save_metadata_to_netcdf_contents
+        test_hardware_metadata_load_save_netcdf
         """
         stream_variable = "time_data"
         stream_dimension = "time_samples"
@@ -736,6 +755,7 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_load_save_netcdf
         """
         channel_list = cls.load_channel_table_from_netcdf(netcdf_dataset)
 
@@ -774,6 +794,8 @@ class HardwareMetadata:
 
         Unit Tests
         ----------
+        test_hardware_metadata_save_metadata_to_workbook
+        test_hardware_metadata_load_save_workbook
         """
         self.save_channel_table_to_workbook(self.channel_list, workbook)
 
@@ -807,6 +829,8 @@ class HardwareAcquisition(ABC):
 
     Unit Tests
     ----------
+    test_hardware_acquisition
+    test_hardware_acquisition_init
     """
 
     @abstractmethod
@@ -826,6 +850,8 @@ class HardwareAcquisition(ABC):
 
         Unit Tests
         ----------
+        test_hardware_acquisition_initialize_hardware
+        test_hardware_acquisition_functions
         """
 
     @abstractmethod
@@ -838,6 +864,8 @@ class HardwareAcquisition(ABC):
 
         Unit Tests
         ----------
+        test_hardware_acquisition_start
+        test_hardware_acquisition_functions
         """
 
     @abstractmethod
@@ -852,6 +880,8 @@ class HardwareAcquisition(ABC):
 
         Unit Tests
         ----------
+        test_hardware_acquisition_read
+        test_hardware_acquisition_functions
         """
 
     @abstractmethod
@@ -866,6 +896,8 @@ class HardwareAcquisition(ABC):
 
         Unit Tests
         ----------
+        test_hardware_acquisition_read_remaining
+        test_hardware_acquisition_functions
         """
 
     @abstractmethod
@@ -875,6 +907,8 @@ class HardwareAcquisition(ABC):
 
         Unit Tests
         ----------
+        test_hardware_acquisition_stop
+        test_hardware_acquisition_functions
         """
 
     @abstractmethod
@@ -884,6 +918,8 @@ class HardwareAcquisition(ABC):
 
         Unit Tests
         ----------
+        test_hardware_acquisition_close
+        test_hardware_acquisition_functions
         """
 
     @abstractmethod
@@ -904,6 +940,8 @@ class HardwareAcquisition(ABC):
 
         Unit Tests
         ----------
+        test_hardware_acquisition_get_acquisition_delay
+        test_hardware_acquisition_functions
         """
 
 
@@ -921,6 +959,8 @@ class HardwareOutput(ABC):
 
     Unit Tests
     ----------
+    test_hardware_output
+    test_hardware_output_init
     """
 
     @abstractmethod
@@ -939,6 +979,8 @@ class HardwareOutput(ABC):
 
         Unit Tests
         ----------
+        test_hardware_output_initialize_hardware
+        test_hardware_output_functions
         """
 
     @abstractmethod
@@ -948,6 +990,8 @@ class HardwareOutput(ABC):
 
         Unit Tests
         ----------
+        test_hardware_output_start
+        test_hardware_output_functions
         """
 
     @abstractmethod
@@ -962,6 +1006,8 @@ class HardwareOutput(ABC):
 
         Unit Tests
         ----------
+        test_hardware_output_write
+        test_hardware_output_functions
         """
 
     @abstractmethod
@@ -971,6 +1017,8 @@ class HardwareOutput(ABC):
 
         Unit Tests
         ----------
+        test_hardware_output_stop
+        test_hardware_output_functions
         """
 
     @abstractmethod
@@ -980,6 +1028,8 @@ class HardwareOutput(ABC):
 
         Unit Tests
         ----------
+        test_hardware_output_close
+        test_hardware_output_functions
         """
 
     @abstractmethod
@@ -994,6 +1044,8 @@ class HardwareOutput(ABC):
 
         Unit Tests
         ----------
+        test_hardware_output_ready_for_new_output
+        test_hardware_output_functions
         """
 
 
