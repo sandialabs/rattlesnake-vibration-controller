@@ -363,8 +363,12 @@ class TransientMetadata(SysIdEnvironmentMetadata):
             )
 
         if inspect.isgeneratorfunction(function):
-            actual_type = 1
-        elif inspect.isclass(function) and issubclass(
+            raise RattlesnakeError(
+                f"{self.environment_name} control function "
+                f"{self.control_python_function} is a generator; "
+                "generator control laws are no longer supported"
+            )
+        if inspect.isclass(function) and issubclass(
             function, AbstractControlLawComputation
         ):
             actual_type = 3
@@ -659,8 +663,11 @@ class TransientMetadata(SysIdEnvironmentMetadata):
             function = getattr(python_control_module, control_python_function)
             control_python_function_type = None
             if inspect.isgeneratorfunction(function):
-                control_python_function_type = 1
-            elif inspect.isclass(function) and issubclass(
+                raise RattlesnakeError(
+                    f"Control function {control_python_function} is a generator; "
+                    "generator control laws are no longer supported"
+                )
+            if inspect.isclass(function) and issubclass(
                 function, AbstractControlLawComputation
             ):
                 control_python_function_type = 3
@@ -902,15 +909,11 @@ class TransientEnvironment(SysIdEnvironment):
             environment_metadata.control_python_function_parameters
         )
         if self.control_function_type == 1:  # Generator
-            # Get the generator function
-            generator_function = getattr(
-                module, environment_metadata.control_python_function
-            )()
-            # Get us to the first yield statement
-            next(generator_function)
-            # Define the control function as the generator's send function
-            self.control_function = generator_function.send
-        elif self.control_function_type == 2:  # Class
+            raise RattlesnakeError(
+                f"{environment_metadata.control_python_function} is a generator; "
+                "generator control laws are no longer supported"
+            )
+        if self.control_function_type == 2:  # Class
             self.control_function = getattr(
                 module, environment_metadata.control_python_function
             )(
@@ -1052,28 +1055,7 @@ class TransientEnvironment(SysIdEnvironment):
                 )
             )
             return
-        if self.control_function_type == 1:  # Generator
-            output_time_history = self.control_function(
-                (
-                    self.hardware_metadata.sample_rate,
-                    self.environment_metadata.control_signal,
-                    self.environment_metadata.sysid_metadata.sysid_frequency_spacing,
-                    self.sysid_data.sysid_frf,  # Transfer Functions
-                    self.sysid_data.sysid_response_noise,  # Noise levels and correlation
-                    self.sysid_data.sysid_reference_noise,  # from the system identification
-                    self.sysid_data.sysid_response_cpsd,  # Response levels and correlation
-                    self.sysid_data.sysid_reference_cpsd,  # from the system identification
-                    self.sysid_data.sysid_coherence,  # Coherence from the system identification
-                    self.sysid_data.sysid_frames,  # Number of frames in the CPSD and FRF matrices
-                    self.environment_metadata.sysid_metadata.sysid_averages,  # Total frames that could be in
-                    #  the CPSD and FRF matrices
-                    self.hardware_metadata.output_oversample,
-                    self.extra_control_parameters,  # Required parameters
-                    self.next_drive,  # Last excitation signal for drive-based control
-                    self.predicted_response,  # Last response signal for error correction
-                )
-            )
-        elif self.control_function_type in [2, 3]:  # Class or Interactive Class
+        if self.control_function_type in [2, 3]:  # Class or Interactive Class
             if (
                 self.environment_metadata.control_python_function == 2
                 or not self.has_sent_interactive_control_transfer_function_results

@@ -53,7 +53,7 @@ class ControlParameters:
         control_script : str
             The path to the python script containing the control law
         control_object : str
-            The name of the item (function, generator, class) containing the control law
+            The name of the item (function, class) containing the control law
         control_type : ControlLawType
             The type of item defining the control law
         control_parameters : dict

@@ -877,7 +877,7 @@ class SDSUI(SysIdEnvironmentUI):
             # ------------------------------------------------------------
             # Function-based control law
             # ------------------------------------------------------------
-            if inspect.isfunction(obj):
+            if inspect.isfunction(obj) and not inspect.isgeneratorfunction(obj):
                 signature = inspect.signature(obj)
                 parameters = signature.parameters
 
@@ -1095,8 +1095,6 @@ class SDSUI(SysIdEnvironmentUI):
             else:
                 self.control_function_type = ControlLawType.CLASS
         else:
-            # SDS doesn't currently use generator-style control laws, so
-            # generators are treated as functions
             self.control_function_type = ControlLawType.FUNCTION
         self.definition_widget.control_function_type_display.setText(
             CONTROL_FUNCTION_TYPE_NAMES[self.control_function_type]

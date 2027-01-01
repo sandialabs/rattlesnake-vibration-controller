@@ -1,6 +1,7 @@
 """Tests for rattlesnake.control_laws.control_law_utilities"""
 
 import os
+from types import SimpleNamespace
 from unittest import mock
 
 import pytest
@@ -10,12 +11,17 @@ from rattlesnake.control_laws.control_law_utilities import (
     parse_control_parameter_value,
     resolve_control_script,
 )
+from rattlesnake.environment.random_vibration_sys_id_environment import (
+    RandomVibrationMetadata,
+)
+from rattlesnake.environment.transient_sys_id_environment import TransientMetadata
 from rattlesnake.user_interface import (
     random_vibration_sys_id_ui,
     sds_sys_id_ui,
     sine_sys_id_ui,
     transient_sys_id_ui,
 )
+from rattlesnake.utilities import RattlesnakeError
 
 MOVED_CONTROL_LAWS = [
     "random_vibration_sys_id_control_law",
@@ -149,3 +155,72 @@ def test_select_python_module_old_location(ui_class, name, path_input):
     getattr(ui.definition_widget, path_input).setText.assert_called_once_with(
         f"rattlesnake.control_laws.{name}"
     )
+
+
+@pytest.fixture
+def generator_script(tmp_path):
+    """A control script with a generator and a function with many arguments"""
+    arguments = ", ".join(f"a{i}" for i in range(15))
+    path = tmp_path / "generator_control_law.py"
+    path.write_text(
+        "def generator_law():\n    yield None\n\n\n"
+        f"def generator_with_arguments({arguments}):\n    yield None\n\n\n"
+        f"def function_law({arguments}):\n    return None\n",
+        encoding="utf-8",
+    )
+    return str(path)
+
+
+@pytest.mark.parametrize("metadata_class", [RandomVibrationMetadata, TransientMetadata])
+def test_validate_control_law_rejects_generator(metadata_class, generator_script):
+    """
+    Verifies that a generator control law is rejected with a clear error.
+    """
+    metadata = SimpleNamespace(
+        environment_name="Environment",
+        control_python_script=generator_script,
+        control_python_function="generator_law",
+        control_python_function_type=1,
+    )
+
+    with pytest.raises(RattlesnakeError, match="no longer supported"):
+        metadata_class._validate_control_law(metadata)
+
+
+@pytest.mark.parametrize(
+    "ui_class",
+    [random_vibration_sys_id_ui.RandomVibrationUI, transient_sys_id_ui.TransientUI],
+)
+def test_select_python_module_hides_generators(ui_class, generator_script):
+    """
+    Verifies that generator functions are not offered as control laws.
+    """
+    ui = mock.MagicMock()
+
+    ui_class.select_python_module(ui, None, filename=generator_script)
+
+    ui.display_error.assert_not_called()
+    added = ui.definition_widget.control_function_input.addItem.call_args_list
+    assert added == [mock.call("function_law")]
+
+
+def test_sds_get_valid_control_laws_hides_generators(tmp_path):
+    """
+    Verifies that generator functions are not offered as SDS control laws.
+    """
+    arguments = (
+        "environment_metadata, sysid_data, last_response_srs, last_response_signals, "
+        "last_drive_amplitudes, last_drive_decays, last_drive_delays, last_drive_signals"
+    )
+    path = tmp_path / "sds_control_law.py"
+    path.write_text(
+        f"def generator_law({arguments}):\n    yield None\n\n\n"
+        f"def function_law({arguments}):\n    return None\n",
+        encoding="utf-8",
+    )
+
+    control_laws = sds_sys_id_ui.SDSUI.get_valid_control_laws(
+        load_control_module(str(path))
+    )
+
+    assert control_laws == [["function_law", []]]
