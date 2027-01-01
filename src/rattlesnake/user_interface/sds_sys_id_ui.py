@@ -44,6 +44,7 @@ from rattlesnake.utilities import (
     load_time_history,
     db2scale,
     load_python_module,
+    resolve_control_script,
     DIRECTORY,
 )
 from rattlesnake.user_interface.sds_sys_id_ui_utilities import (
@@ -999,6 +1000,8 @@ class SDSUI(SysIdEnvironmentUI):
 
         """
         # print(f"Select Python Spec: {filename=}, {default=}, {clicked=}")
+        if filename is not None:
+            filename = resolve_control_script(filename)
         if default or filename == "rattlesnake.control_laws.sds_sys_id_control_law":
             self.python_control_module = importlib.import_module(
                 "rattlesnake.control_laws.sds_sys_id_control_law"

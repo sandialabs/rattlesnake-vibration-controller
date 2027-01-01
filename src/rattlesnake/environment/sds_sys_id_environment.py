@@ -70,6 +70,7 @@ from rattlesnake.utilities import (
     VerboseMessageQueue,
     db2scale,
     load_python_module,
+    resolve_control_script,
     align_signals,
     shift_signal,
 )
@@ -243,17 +244,15 @@ class SDSEnvironment(SysIdEnvironment):
         super().initialize_environment(environment_metadata)
         self.environment_metadata: SDSMetadata
         # Load in the control law
-        if (
+        control_script = resolve_control_script(
             self.environment_metadata.control_script_data.control_script
-            == "rattlesnake.control_laws.sds_sys_id_control_law"
-        ):
+        )
+        if control_script == "rattlesnake.control_laws.sds_sys_id_control_law":
             self.control_module = importlib.import_module(
                 "rattlesnake.control_laws.sds_sys_id_control_law"
             )
         else:
-            self.control_module = load_python_module(
-                self.environment_metadata.control_script_data.control_script
-            )
+            self.control_module = load_python_module(control_script)
         # Depending on the type, initialize the control law
         if self.environment_metadata.control_script_data.control_type == ControlLawType.FUNCTION:
             self.control_law = getattr(

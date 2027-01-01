@@ -1675,13 +1675,60 @@ def load_python_module(module_path: str) -> ModuleType:
     return module
 
 
+# Built-in control law modules that moved from rattlesnake.environment to
+# rattlesnake.control_laws
+_MOVED_CONTROL_LAWS = (
+    "random_vibration_sys_id_control_law",
+    "sds_sys_id_control_law",
+    "sine_sys_id_control_law",
+    "transient_sys_id_control_law",
+)
+
+
+def resolve_control_script(control_script: str) -> str:
+    """
+    Redirects the old location of a built-in control law to its current one.
+
+    The built-in control laws moved from ``rattlesnake/environment`` to
+    ``rattlesnake/control_laws``. Files saved before the move still store the old module
+    name or file path. Anything else, including an old path that still exists, is
+    returned unchanged.
+
+    Parameters
+    ----------
+    control_script : str
+        Path to a Python file, or the name of an importable module, containing the
+        control law.
+
+    Returns
+    -------
+    control_script : str
+        The path or module name to load
+
+    Unit Tests
+    ----------
+    test_resolve_control_script
+    test_resolve_control_script_unchanged
+    test_resolve_control_script_existing_file
+    """
+    for name in _MOVED_CONTROL_LAWS:
+        if control_script == f"rattlesnake.environment.{name}":
+            return f"rattlesnake.control_laws.{name}"
+        if control_script.replace("\\", "/").endswith(
+            f"rattlesnake/environment/{name}.py"
+        ) and not os.path.isfile(control_script):
+            return os.path.join(DIRECTORY, "control_laws", f"{name}.py")
+    return control_script
+
+
 def load_control_module(control_script: str) -> ModuleType:
     """
     Loads a control law module from a file path or an importable module name.
 
     If ``control_script`` ends in ``.py`` or is an existing file, it is loaded from that
     path with ``load_python_module``. Otherwise it is treated as a dotted module name
-    and imported with ``importlib.import_module``.
+    and imported with ``importlib.import_module``. Old locations of the built-in control
+    laws are redirected with ``resolve_control_script``.
 
     Parameters
     ----------
@@ -1696,7 +1743,9 @@ def load_control_module(control_script: str) -> ModuleType:
 
     Unit Tests
     ----------
+    test_load_control_module_old_location
     """
+    control_script = resolve_control_script(control_script)
     if not control_script.endswith(".py") and not os.path.isfile(control_script):
         return importlib.import_module(control_script)
     return load_python_module(control_script)

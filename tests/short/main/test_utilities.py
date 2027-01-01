@@ -1,4 +1,5 @@
 import multiprocessing as mp
+import os
 import queue as thqueue
 import random
 import socket
@@ -46,6 +47,7 @@ from rattlesnake.utilities import (
     flush_queue,
     gui_queue_cleanup,
     load_csv_matrix,
+    load_control_module,
     load_python_module,
     load_time_history,
     log_file_task,
@@ -54,6 +56,7 @@ from rattlesnake.utilities import (
     power2db,
     read_transformation_matrix_from_worksheet,
     reduce_array_by_coordinate,
+    resolve_control_script,
     rms_csd,
     rms_time,
     save_csv_matrix,
@@ -1005,6 +1008,68 @@ def test_load_python_module(tmp_path):
     module = load_python_module(path)
 
     assert module.VALUE == 123
+
+
+MOVED_CONTROL_LAWS = [
+    "random_vibration_sys_id_control_law",
+    "sds_sys_id_control_law",
+    "sine_sys_id_control_law",
+    "transient_sys_id_control_law",
+]
+
+
+@pytest.mark.parametrize("name", MOVED_CONTROL_LAWS)
+@pytest.mark.parametrize(
+    "old_location",
+    [
+        "rattlesnake.environment.{}",
+        "C:\\old_install\\rattlesnake\\environment\\{}.py",
+        "/old_install/rattlesnake/environment/{}.py",
+    ],
+)
+def test_resolve_control_script(name, old_location):
+    """
+    Verifies that old built-in control law locations redirect to an existing file.
+    """
+    resolved = resolve_control_script(old_location.format(name))
+
+    if old_location.endswith(".py"):
+        assert os.path.isfile(resolved)
+        assert resolved.endswith(os.path.join("control_laws", f"{name}.py"))
+    else:
+        assert resolved == f"rattlesnake.control_laws.{name}"
+
+
+@pytest.mark.parametrize(
+    "control_script",
+    ["my_package.control_laws", "C:\\laws\\sds_sys_id_control_law.py", ""],
+)
+def test_resolve_control_script_unchanged(control_script):
+    """
+    Verifies that user control law locations are not redirected.
+    """
+    assert resolve_control_script(control_script) == control_script
+
+
+def test_resolve_control_script_existing_file(tmp_path):
+    """
+    Verifies that an old-style path is kept if the file still exists.
+    """
+    path = tmp_path / "rattlesnake" / "environment" / "sds_sys_id_control_law.py"
+    path.parent.mkdir(parents=True)
+    path.write_text("VALUE = 123\n", encoding="utf-8")
+
+    assert resolve_control_script(str(path)) == str(path)
+
+
+@pytest.mark.parametrize("name", MOVED_CONTROL_LAWS)
+def test_load_control_module_old_location(name):
+    """
+    Verifies that a control law saved with its old module name still loads.
+    """
+    module = load_control_module(f"rattlesnake.environment.{name}")
+
+    assert module.__name__ == f"rattlesnake.control_laws.{name}"
 
 
 def test_read_transformation_matrix_from_worksheet():
