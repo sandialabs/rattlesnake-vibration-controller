@@ -138,6 +138,7 @@ class Channel:
 
         Unit Tests
         ----------
+        test_channel_init
         """
         self.node_number = node_number
         self.node_direction = node_direction
@@ -177,6 +178,7 @@ class Channel:
 
         Unit Tests
         ----------
+        test_channel_attr_list
         """
         channel_attr_list = [
             "node_number",
@@ -220,6 +222,7 @@ class Channel:
 
         Unit Tests
         ----------
+        test_channel_is_empty
         """
         return all(
             getattr(self, attr_name) is None for attr_name in self.channel_attr_list
@@ -260,6 +263,8 @@ class Channel:
 
         Unit Tests
         ----------
+        test_channel_eq
+        test_channel_eq_foreign_type
         """
         if not isinstance(other, Channel):
             return NotImplemented
