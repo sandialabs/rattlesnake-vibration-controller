@@ -23,7 +23,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
 # region Imports
-import importlib
 import threading
 import multiprocessing as mp
 import multiprocessing.sharedctypes  # pylint: disable=unused-import
@@ -46,8 +45,11 @@ from rattlesnake.environment.environment_utilities import (
 )
 from rattlesnake.environment.sds_sys_id_metadata import (
     SDSMetadata,
+)
+from rattlesnake.control_laws.control_law_utilities import (
     ControlLawType,
     ControlParameters,
+    load_control_module,
 )
 from rattlesnake.environment.sds_sys_id_utilities import (
     SDSQueues,
@@ -69,8 +71,6 @@ from rattlesnake.utilities import (
     GlobalCommands,
     VerboseMessageQueue,
     db2scale,
-    load_python_module,
-    resolve_control_script,
     align_signals,
     shift_signal,
 )
@@ -247,15 +247,9 @@ class SDSEnvironment(SysIdEnvironment):
         super().initialize_environment(environment_metadata)
         self.environment_metadata: SDSMetadata
         # Load in the control law
-        control_script = resolve_control_script(
+        self.control_module = load_control_module(
             self.environment_metadata.control_script_data.control_script
         )
-        if control_script == "rattlesnake.control_laws.sds_sys_id_control_law":
-            self.control_module = importlib.import_module(
-                "rattlesnake.control_laws.sds_sys_id_control_law"
-            )
-        else:
-            self.control_module = load_python_module(control_script)
         # Depending on the type, initialize the control law
         if (
             self.environment_metadata.control_script_data.control_type

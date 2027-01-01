@@ -35,6 +35,7 @@ from rattlesnake.process.abstract_sysid_data_analysis import (
     SysIdMetadata,
 )
 from rattlesnake.control_laws.abstract_interactive_control_law import ControlLawCommands
+from rattlesnake.control_laws.control_law_utilities import load_control_module
 from rattlesnake.utilities import (
     GlobalCommands,
     VerboseMessageQueue,
@@ -42,7 +43,6 @@ from rattlesnake.utilities import (
     power2db,
     rms_csd,
     rms_time,
-    load_control_module,
 )
 from rattlesnake.user_interface.ui_utilities import UICommands
 

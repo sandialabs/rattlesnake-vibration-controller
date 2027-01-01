@@ -43,10 +43,10 @@ from rattlesnake.utilities import (
     db2scale,
     align_signals,
     shift_signal,
-    load_control_module,
     load_time_history,
     trac,
 )
+from rattlesnake.control_laws.control_law_utilities import load_control_module
 from rattlesnake.hardware.abstract_hardware import HardwareMetadata
 from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.environment.abstract_environment import (

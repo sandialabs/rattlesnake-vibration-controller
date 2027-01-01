@@ -7,11 +7,14 @@ from qtpy import QtCore, QtWidgets, uic
 from qtpy.QtCore import Qt
 
 from rattlesnake.engine import RattlesnakeController
+from rattlesnake.control_laws.control_law_utilities import (
+    load_control_module,
+    resolve_control_script,
+)
 from rattlesnake.utilities import (
     DIRECTORY,
     GlobalCommands,
     db2scale,
-    load_control_module,
     rms_time,
     load_time_history,
 )
@@ -776,6 +779,8 @@ class TransientUI(SysIdEnvironmentUI):
         """
         if default:
             filename = DEFAULT_CONTROL_SCRIPT
+        elif filename is not None:
+            filename = resolve_control_script(filename)
         if filename is None or (
             filename != DEFAULT_CONTROL_SCRIPT and not os.path.isfile(filename)
         ):

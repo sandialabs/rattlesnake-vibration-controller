@@ -43,10 +43,13 @@ from rattlesnake.user_interface.ui_utilities import (
     multiline_plotter,
     axis_label,
 )
+from rattlesnake.control_laws.control_law_utilities import (
+    load_control_module,
+    resolve_control_script,
+)
 from rattlesnake.utilities import (
     _direction_map,
     DIRECTORY,
-    load_control_module,
 )
 
 CONTROL_TYPE = EnvironmentType.RANDOM
@@ -869,6 +872,8 @@ class RandomVibrationUI(SysIdEnvironmentUI):
         """
         if default:
             filename = DEFAULT_CONTROL_SCRIPT
+        elif filename is not None:
+            filename = resolve_control_script(filename)
         if filename is None:
             filename, _ = QtWidgets.QFileDialog.getOpenFileName(
                 self.definition_widget,

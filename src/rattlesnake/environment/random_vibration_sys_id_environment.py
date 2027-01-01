@@ -64,11 +64,11 @@ from rattlesnake.utilities import (
     RattlesnakeError,
     VerboseMessageQueue,
     db2scale,
-    load_control_module,
     worksheet_cell_str,
     _direction_map,
 )
 from rattlesnake.control_laws.abstract_interactive_control_law import ControlLawCommands
+from rattlesnake.control_laws.control_law_utilities import load_control_module
 from rattlesnake.process.data_collector import (
     Acceptance,
     AcquisitionType,

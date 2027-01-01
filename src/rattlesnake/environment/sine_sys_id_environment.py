@@ -39,12 +39,12 @@ from rattlesnake.utilities import (
     GlobalCommands,
     RattlesnakeError,
     flush_queue,
-    load_control_module,
     scale2db,
     wrap,
     db2scale,
     worksheet_cell_str,
 )
+from rattlesnake.control_laws.control_law_utilities import load_control_module
 from rattlesnake.hardware.abstract_hardware import HardwareMetadata
 from rattlesnake.environment.abstract_environment import (
     EnvironmentInstructions,
