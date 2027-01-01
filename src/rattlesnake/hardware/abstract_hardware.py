@@ -783,9 +783,9 @@ class HardwareMetadata:
         Save the metadata shared by all hardware to a workbook.
 
         Writes the channel table to the active sheet, and the hardware type, sample
-        rate, time per read, and time per write to the second column of the "Hardware"
-        sheet. The hardware sheet is created if it does not exist. Subclasses should
-        call this method and then save their own values.
+        rate, time per read, time per write, and integration oversampling to the second
+        column of the "Hardware" sheet. The hardware sheet is created if it does not
+        exist. Subclasses should call this method and then save their own values.
 
         Parameters
         ----------
@@ -810,6 +810,7 @@ class HardwareMetadata:
         hardware_worksheet.cell(3, 2, str(self.sample_rate))
         hardware_worksheet.cell(4, 2, str(self.time_per_read))
         hardware_worksheet.cell(5, 2, str(self.time_per_write))
+        hardware_worksheet.cell(7, 2, str(self.output_oversample))
 
     # endregion
 

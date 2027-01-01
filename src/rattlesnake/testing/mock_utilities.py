@@ -269,6 +269,20 @@ IMPLEMENTED_HARDWARE = [
     hardware for hardware in HardwareType if hardware not in UNIMPLEMENTED_HARDWARE
 ]
 
+# Hardware specific metadata arguments that get written to workbooks and netCDF files.
+# MagicMocks cannot be written to file, so use placeholder strings when testing that the
+# abstract metadata is saved and loaded.
+SAVED_HARDWARE_PLACEHOLDERS = {
+    name: name
+    for name in (
+        "hardware_file",
+        "damping_ratio",
+        "maximum_acquisition_processes",
+        "task_trigger",
+        "output_trigger_generator",
+    )
+}
+
 
 def mock_channel_list():
     """Builds a default channel list with one physical and one feedback device"""
