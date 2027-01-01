@@ -1675,33 +1675,6 @@ def load_python_module(module_path: str) -> ModuleType:
     return module
 
 
-def load_control_module(control_script: str) -> ModuleType:
-    """
-    Loads a control law module from a file path or an importable module name.
-
-    If ``control_script`` ends in ``.py`` or is an existing file, it is loaded from that
-    path with ``load_python_module``. Otherwise it is treated as a dotted module name
-    and imported with ``importlib.import_module``.
-
-    Parameters
-    ----------
-    control_script : str
-        Path to a Python file, or the name of an importable module, containing the
-        control law.
-
-    Returns
-    -------
-    module : ModuleType
-        A reference to the loaded module
-
-    Unit Tests
-    ----------
-    """
-    if not control_script.endswith(".py") and not os.path.isfile(control_script):
-        return importlib.import_module(control_script)
-    return load_python_module(control_script)
-
-
 def worksheet_cell_str(value: Any, default: str = "") -> str:
     """
     This is used to cleanse inputs before writing them to excel as the GUI automatically

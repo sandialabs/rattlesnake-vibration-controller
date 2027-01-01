@@ -17,9 +17,11 @@ from rattlesnake.environment.sds_sys_id_metadata import (
     SRSType,
     SRSDisplacementType,
     SDSParameters,
-    ControlParameters,
-    ControlLawType,
     SpecParameters,
+)
+from rattlesnake.control_laws.control_law_utilities import (
+    ControlLawType,
+    ControlParameters,
 )
 from rattlesnake.process.abstract_sysid_data_analysis import SysIdMetadata
 from rattlesnake.process.streaming import StreamType, StreamMetadata
@@ -124,7 +126,7 @@ def build_mimo_sds_controller(threaded=False):
     )
 
     control_parameters = ControlParameters(
-        control_script="rattlesnake.environment.sds_sys_id_control_law",
+        control_script="rattlesnake.control_laws.sds_sys_id_control_law",
         control_object="default_control_law",
         control_type=ControlLawType.FUNCTION,
         control_parameters={},

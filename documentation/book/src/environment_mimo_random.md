@@ -310,8 +310,8 @@ When Rattlesnake streams time data to a netCDF file, environment-specific parame
 * **frames_in_cpsd** The number of frames used to compute CPSD matrices
 * **cpsd_window** The window function used to compute CPSD matrices
 * **control_python_script** The path to the Python script used to control the MIMO Random Vibration environment
-* **control_python_function** The function (or class or generator function) in the Python script used to control the MIMO Random Vibration environment
-* **control_python_function_type** The type of the object used for the control law (function, generator, or class)
+* **control_python_function** The function (or class) in the Python script used to control the MIMO Random Vibration environment
+* **control_python_function_type** The type of the object used for the control law (function or class)
 * **control_python_function_parameters** The extra parameters passed to the control law.
 
 
@@ -350,7 +350,7 @@ There are also several additional variables to store the spectral data:
 
 (sec:rattlesnake_environments_custom_control_law)=
 ## Writing a Custom Control Law
-The flexibility of the Rattlesnake framework is highlighted by the ease in which users can implement and iterate on their own ideas.  For the MIMO Random Vibration control type, users can implement custom control laws using a custom Python function, or alternatively a generator function or class which allow state to be maintained between function calls.  This section will provide instructions and examples for implementing a custom control law.
+The flexibility of the Rattlesnake framework is highlighted by the ease in which users can implement and iterate on their own ideas.  For the MIMO Random Vibration control type, users can implement custom control laws using a custom Python function, or alternatively a class which allows state to be maintained between function calls.  This section will provide instructions and examples for implementing a custom control law.
 
 The controller will provide various data types to the control law functions which are:
 
@@ -858,77 +858,11 @@ def buzz_control(
     return tf_pinv@spec@tf_pinv.conjugate().transpose(0,2,1)
 ```
     
-#### Defining Control Laws with Generator Functions
+#### Defining Control Laws using Classes
 
 Note that while @lst:buzz_test_function is a usable control law, it is not optimal.  Note that every time the function is called, the modified specification is recomputed, which can result in a significant amount of computation for large control problems.  Even if we could tell the control law to only compute it the first time (for example, by checking if `last_response_cpsd` or `last_output_cpsd` is `None` as was done previously) there is no way to store the modified specification as all variables local to the function are lost when the function returns.
 
-For this reason, Rattlesnake has alternative approaches to defining control laws that allow state persistence.  The second strategy to define a control law in Rattlesnake is to use a Generator Function.  A generator function is simply a function that maintains its internal state between function calls.
-
-@lst:buzz_test_generator shows the Buzz test approach described above in a generator format.
-
-```{code} python
-:caption: A Buzz Test control law defined using a Python generator function to allow for state persistence
-:label: lst:buzz_test_generator
-import numpy as np
-
-def cpsd_coherence(cpsd):
-    num = np.abs(cpsd)**2
-    den = (cpsd[:,np.newaxis,np.arange(cpsd.shape[1]),np.arange(cpsd.shape[2])]*
-           cpsd[:,np.arange(cpsd.shape[1]),np.arange(cpsd.shape[2]),np.newaxis])
-    den[den==0.0] = 1 # Set to 1
-    return np.real(num/
-                   den)
-
-def cpsd_phase(cpsd):
-    return np.angle(cpsd)
-
-def cpsd_from_coh_phs(asd,coh,phs):
-    return np.exp(phs*1j)*np.sqrt(coh*asd[:,:,np.newaxis]*asd[:,np.newaxis,:])
-
-def cpsd_autospectra(cpsd):
-    return np.einsum('ijj->ij',cpsd)
-
-def match_coherence_phase(cpsd_original,cpsd_to_match):
-    coh = cpsd_coherence(cpsd_to_match)
-    phs = cpsd_phase(cpsd_to_match)
-    asd = cpsd_autospectra(cpsd_original)
-    return cpsd_from_coh_phs(asd,coh,phs)
-
-def buzz_control_generator():
-    output_cpsd = None
-    modified_spec = None
-    while True:
-        (specification, # Specifications
-         warning_levels, # Warning levels
-         abort_levels, # Abort Levels
-         transfer_function,  # Transfer Functions
-         noise_response_cpsd,  # Noise levels and correlation 
-         noise_reference_cpsd, # from the system identification
-         sysid_response_cpsd,  # Response levels and correlation
-         sysid_reference_cpsd, # from the system identification
-         multiple_coherence, # Coherence from the system identification
-         frames, # Number of frames in the CPSD and FRF matrices
-         total_frames, # Total frames that could be in the CPSD and FRF matrices
-         extra_parameters, # Extra parameters for the control law
-         last_response_cpsd, # Last Control Response for Error Correction
-         last_output_cpsd, # Last Control Excitation for Drive-based control
-            ) = yield output_cpsd
-        # Only comput the modified spec if it hasn't been yet.
-        if modified_spec is None:
-            modified_spec = match_coherence_phase(specification,sysid_response_cpsd)
-         # Invert the transfer function using the pseudoinverse
-        tf_pinv = np.linalg.pinv(transfer_function)
-        # Assign the output_cpsd so it is yielded next time through the loop
-        output_cpsd = tf_pinv@modified_spec@tf_pinv.conjugate().transpose(0,2,1)
-```
-
-Note that the generator function itself is not called with any arguments, as the initial function call simply starts up the generator.  Also note that there is no `return` statement in a generator function, only a `yield` statement.   When a program requests the next value from a generator, the generator code proceeds until it hits a `yield` statement, at which time it pauses and waits for the next value to be requested.  During this pause, all internal data is maintained inside the generator function.  The `yield` statement also accepts new data into the generator function, so this is where the same arguments used to define a control law using a Python function are passed in to the generator control law.  Therefore, by creating a while loop inside a generator function, this generator can be called infinitely many times to deliver data to the controller.
-
-To implement the Buzz test as shown in @lst:buzz_test_generator the modified specification is initialized as `None`, which enables the generator to check whether or not it has been computed yet.  If it has, then there is no need to compute it again.
-
-#### Defining Control Laws using Classes
-
-A final way to implement more complex control laws is using a Python class.  This approach allows for the near infinite flexibility of Python's object-oriented programming paradigms at the expense of more complex syntax.  Users not familiar with Python's object-oriented programming paradigms are encouraged to [learn more](https://docs.python.org/3/tutorial/classes.html) about the topic prior to reading this section.
+For this reason, Rattlesnake also allows control laws to be defined using a Python class, which allows state persistence.  This approach allows for the near infinite flexibility of Python's object-oriented programming paradigms at the expense of more complex syntax.  Users not familiar with Python's object-oriented programming paradigms are encouraged to [learn more](https://docs.python.org/3/tutorial/classes.html) about the topic prior to reading this section.
 
 A class in Python is effectively a container that can have methods (functions associated with objects inialized from the class) and attributes stored inside of it, so it provides a good way to encapsulate all the parameters and helper functions associated with a given control law into one place.  A class allows for arbitrary properties to be stored within its objects, so arbitrary data can be made persistent between control function calls.
 

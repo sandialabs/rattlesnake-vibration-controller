@@ -14,9 +14,13 @@ from rattlesnake.environment.sds_sys_id_metadata import (
     SRSDisplacementType,
     SDSParameters,
     SpecParameters,
+    convert_decay_strategy,
+)
+from rattlesnake.control_laws.control_law_utilities import (
     ControlLawType,
     ControlParameters,
-    convert_decay_strategy,
+    load_control_module,
+    resolve_control_script,
 )
 from rattlesnake.engine import RattlesnakeController
 from rattlesnake.environment.sds_sys_id_utilities import (
@@ -43,7 +47,6 @@ from rattlesnake.utilities import (
     VerboseMessageQueue,
     load_time_history,
     db2scale,
-    load_python_module,
     DIRECTORY,
 )
 from rattlesnake.user_interface.sds_sys_id_ui_utilities import (
@@ -57,7 +60,6 @@ from rattlesnake.user_interface.sds_sys_id_run_table import SDSRunTableDialog
 from rattlesnake.user_interface.sds_sys_id_shock_history import SDSShockHistoryDialog
 import inspect
 import numpy as np
-import importlib
 from enum import Enum
 import os
 from scipy.io import loadmat, savemat
@@ -875,7 +877,7 @@ class SDSUI(SysIdEnvironmentUI):
             # ------------------------------------------------------------
             # Function-based control law
             # ------------------------------------------------------------
-            if inspect.isfunction(obj):
+            if inspect.isfunction(obj) and not inspect.isgeneratorfunction(obj):
                 signature = inspect.signature(obj)
                 parameters = signature.parameters
 
@@ -999,11 +1001,10 @@ class SDSUI(SysIdEnvironmentUI):
 
         """
         # print(f"Select Python Spec: {filename=}, {default=}, {clicked=}")
-        if default or filename == "rattlesnake.environment.sds_sys_id_control_law":
-            self.python_control_module = importlib.import_module(
-                "rattlesnake.environment.sds_sys_id_control_law"
-            )
-            filename = "rattlesnake.environment.sds_sys_id_control_law"
+        if filename is not None:
+            filename = resolve_control_script(filename)
+        if default or filename == "rattlesnake.control_laws.sds_sys_id_control_law":
+            filename = "rattlesnake.control_laws.sds_sys_id_control_law"
         else:
             if filename is None or not os.path.isfile(filename):
                 filename, _ = QtWidgets.QFileDialog.getOpenFileName(
@@ -1013,7 +1014,7 @@ class SDSUI(SysIdEnvironmentUI):
                 )
                 if filename == "":
                     return
-            self.python_control_module = load_python_module(filename)
+        self.python_control_module = load_control_module(filename)
 
         # Any valid control law must have the required arguments
 
@@ -1094,8 +1095,6 @@ class SDSUI(SysIdEnvironmentUI):
             else:
                 self.control_function_type = ControlLawType.CLASS
         else:
-            # SDS doesn't currently use generator-style control laws, so
-            # generators are treated as functions
             self.control_function_type = ControlLawType.FUNCTION
         self.definition_widget.control_function_type_display.setText(
             CONTROL_FUNCTION_TYPE_NAMES[self.control_function_type]
@@ -1407,7 +1406,9 @@ class SDSUI(SysIdEnvironmentUI):
             self.run_widget.control_channel_selector.blockSignals(True)
             self.run_widget.control_channel_selector.clear()
             for i, control_name in enumerate(self.initialized_control_names):
-                self.run_widget.control_channel_selector.addItem(f"{i + 1}: {control_name}")
+                self.run_widget.control_channel_selector.addItem(
+                    f"{i + 1}: {control_name}"
+                )
             self.run_widget.control_channel_selector.blockSignals(False)
 
             self.prediction_table.sds_table = None

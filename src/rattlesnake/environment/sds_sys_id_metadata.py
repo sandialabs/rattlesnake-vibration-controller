@@ -30,6 +30,11 @@ import openpyxl
 from rattlesnake.environment.abstract_sysid_environment import SysIdEnvironmentMetadata
 from rattlesnake.environment.sds_sys_id_utilities import octspace, DecayedSineTable
 from rattlesnake.environment.environment_utilities import EnvironmentType
+from rattlesnake.control_laws.control_law_utilities import (
+    ControlLawType,
+    ControlParameters,
+    parse_control_parameter_value,
+)
 from rattlesnake.hardware.abstract_hardware import HardwareMetadata
 from rattlesnake.process.abstract_sysid_data_analysis import SysIdMetadata
 
@@ -319,73 +324,6 @@ class SpecParameters:
         self.srs_lower_limit = srs_lower_limit
         self.srs_upper_limit = srs_upper_limit
         self.num_hits = num_hits
-
-
-class ControlLawType(Enum):
-    """Enumeration containing acceptable types of objects to use for a control law"""
-
-    FUNCTION = 0
-    CLASS = 1
-    INTERACTIVE_CLASS = 2
-
-
-class ControlParameters:
-    """Class to store control law data"""
-
-    def __init__(
-        self,
-        control_script: str | None,
-        control_object: str | None,
-        control_type: ControlLawType | None,
-        control_parameters: dict | None,
-    ):
-        """Initializes an object to store information about the custom control law
-
-        Parameters
-        ----------
-        control_script : str
-            The path to the python script containing the control law
-        control_object : str
-            The name of the item (function, generator, class) containing the control law
-        control_type : ControlLawType
-            The type of item defining the control law
-        control_parameters : dict
-            Any extra keyword arguments to pass to the control law.
-        """
-        self.control_script = control_script
-        self.control_object = control_object
-        self.control_type = control_type
-        self.control_parameters = control_parameters
-
-
-def _parse_scalar_string(value):
-    if isinstance(value, (int, float, bool)):
-        return value
-    if value is None:
-        return None
-    if not isinstance(value, str):
-        return value
-
-    text = value.strip()
-    if text == "":
-        return ""
-
-    if text.lower() in ("true", "y", "yes"):
-        return True
-    if text.lower() in ("false", "n", "no"):
-        return False
-
-    try:
-        return int(text)
-    except ValueError:
-        pass
-
-    try:
-        return float(text)
-    except ValueError:
-        pass
-
-    return text
 
 
 class SDSMetadata(SysIdEnvironmentMetadata):
@@ -848,7 +786,7 @@ class SDSMetadata(SysIdEnvironmentMetadata):
             if "=" not in text:
                 raise ValueError(f'Invalid control parameter entry "{text}", expected key=value')
             key, raw_val = text.split("=", 1)
-            control_parameters[key.strip()] = _parse_scalar_string(raw_val.strip())
+            control_parameters[key.strip()] = parse_control_parameter_value(raw_val.strip())
             col += 1
 
         control_script_data = ControlParameters(

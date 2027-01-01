@@ -39,12 +39,12 @@ from rattlesnake.utilities import (
     GlobalCommands,
     RattlesnakeError,
     flush_queue,
-    load_control_module,
     scale2db,
     wrap,
     db2scale,
     worksheet_cell_str,
 )
+from rattlesnake.control_laws.control_law_utilities import load_control_module
 from rattlesnake.hardware.abstract_hardware import HardwareMetadata
 from rattlesnake.environment.abstract_environment import (
     EnvironmentInstructions,
@@ -81,7 +81,7 @@ from rattlesnake.user_interface.ui_utilities import UICommands
 
 # %% Global Variables
 CONTROL_TYPE = EnvironmentType.SINE
-DEFAULT_CONTROL_SCRIPT = "rattlesnake.environment.sine_sys_id_control_law"
+DEFAULT_CONTROL_SCRIPT = "rattlesnake.control_laws.sine_sys_id_control_law"
 DEFAULT_CONTROL_CLASS = "DefaultSineControlLaw"
 MAXIMUM_SAMPLES_TO_PLOT = 1000000
 

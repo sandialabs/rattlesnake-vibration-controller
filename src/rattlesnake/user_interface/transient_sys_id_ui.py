@@ -7,11 +7,14 @@ from qtpy import QtCore, QtWidgets, uic
 from qtpy.QtCore import Qt
 
 from rattlesnake.engine import RattlesnakeController
+from rattlesnake.control_laws.control_law_utilities import (
+    load_control_module,
+    resolve_control_script,
+)
 from rattlesnake.utilities import (
     DIRECTORY,
     GlobalCommands,
     db2scale,
-    load_control_module,
     rms_time,
     load_time_history,
 )
@@ -24,7 +27,7 @@ from rattlesnake.environment.transient_sys_id_environment import (
     TransientMetadata,
     TransientInstructions,
 )
-from rattlesnake.environment.abstract_interactive_control_law import (  # noqa: E402 pylint: disable=wrong-import-position
+from rattlesnake.control_laws.abstract_interactive_control_law import (  # noqa: E402 pylint: disable=wrong-import-position
     AbstractControlLawComputation,
     ControlLawUICommands,
 )
@@ -776,6 +779,8 @@ class TransientUI(SysIdEnvironmentUI):
         """
         if default:
             filename = DEFAULT_CONTROL_SCRIPT
+        elif filename is not None:
+            filename = resolve_control_script(filename)
         if filename is None or (
             filename != DEFAULT_CONTROL_SCRIPT and not os.path.isfile(filename)
         ):
@@ -793,9 +798,9 @@ class TransientUI(SysIdEnvironmentUI):
                 for function in inspect.getmembers(self.python_control_module)
                 if (
                     inspect.isfunction(function[1])
+                    and not inspect.isgeneratorfunction(function[1])
                     and len(inspect.signature(function[1]).parameters) >= 6
                 )
-                or inspect.isgeneratorfunction(function[1])
                 or (
                     inspect.isclass(function[1])
                     and all(
@@ -854,8 +859,8 @@ class TransientUI(SysIdEnvironmentUI):
         except AttributeError:
             return
         if inspect.isgeneratorfunction(function):
-            self.control_function_type = 1
-        elif inspect.isclass(function) and issubclass(
+            return  # Generator control laws are no longer supported
+        if inspect.isclass(function) and issubclass(
             function, AbstractControlLawComputation
         ):
             self.control_function_type = 3
