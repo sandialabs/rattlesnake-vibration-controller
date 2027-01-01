@@ -110,6 +110,7 @@ MONITOR_SLEEP_TIME = 0.5
 DEBUG = False
 DEBUG_DIRECTORY = "debug_data"
 
+
 class SDSEnvironment(SysIdEnvironment):
     """Class defining calculations for the SDS environment"""
 
@@ -167,7 +168,9 @@ class SDSEnvironment(SysIdEnvironment):
             ControlLawCommands.UPDATE_INTERACTIVE_CONTROL_PARAMETERS,
             self.update_interactive_control_parameters,
         )
-        self.map_command(ControlLawCommands.SEND_INTERACTIVE_COMMAND, self.send_interactive_command)
+        self.map_command(
+            ControlLawCommands.SEND_INTERACTIVE_COMMAND, self.send_interactive_command
+        )
         self.map_command(SDSCommands.SAVE_CONTROL_DATA, self.save_control_data)
 
         # Persistent Data
@@ -254,13 +257,21 @@ class SDSEnvironment(SysIdEnvironment):
         else:
             self.control_module = load_python_module(control_script)
         # Depending on the type, initialize the control law
-        if self.environment_metadata.control_script_data.control_type == ControlLawType.FUNCTION:
+        if (
+            self.environment_metadata.control_script_data.control_type
+            == ControlLawType.FUNCTION
+        ):
             self.control_law = getattr(
-                self.control_module, self.environment_metadata.control_script_data.control_object
+                self.control_module,
+                self.environment_metadata.control_script_data.control_object,
             )
-        elif self.environment_metadata.control_script_data.control_type == ControlLawType.CLASS:
+        elif (
+            self.environment_metadata.control_script_data.control_type
+            == ControlLawType.CLASS
+        ):
             self.control_law = getattr(
-                self.control_module, self.environment_metadata.control_script_data.control_object
+                self.control_module,
+                self.environment_metadata.control_script_data.control_object,
             )(
                 environment_metadata=self.environment_metadata,
                 sysid_data=self.sysid_data,
@@ -275,7 +286,8 @@ class SDSEnvironment(SysIdEnvironment):
             == ControlLawType.INTERACTIVE_CLASS
         ):
             self.control_law = getattr(
-                self.control_module, self.environment_metadata.control_script_data.control_object
+                self.control_module,
+                self.environment_metadata.control_script_data.control_object,
             )(
                 environment_metadata=self.environment_metadata,
                 sysid_data=self.sysid_data,
@@ -381,7 +393,10 @@ class SDSEnvironment(SysIdEnvironment):
             return
         # Perform the control prediction
         # Depending on the type, initialize the control law
-        if self.environment_metadata.control_script_data.control_type == ControlLawType.FUNCTION:
+        if (
+            self.environment_metadata.control_script_data.control_type
+            == ControlLawType.FUNCTION
+        ):
             output_amplitudes, output_decays, output_delays = self.control_law(
                 environment_metadata=self.environment_metadata,
                 sysid_data=self.sysid_data,
@@ -392,7 +407,8 @@ class SDSEnvironment(SysIdEnvironment):
                 **self.environment_metadata.control_script_data.control_parameters,
             )
         elif (
-            self.environment_metadata.control_script_data.control_type == ControlLawType.CLASS
+            self.environment_metadata.control_script_data.control_type
+            == ControlLawType.CLASS
             or self.environment_metadata.control_script_data.control_type
             == ControlLawType.INTERACTIVE_CLASS
         ):
@@ -411,19 +427,26 @@ class SDSEnvironment(SysIdEnvironment):
                             ),
                         )
                     )
-                    self.control_has_sent_interactive_control_transfer_function_results = True
+                    self.control_has_sent_interactive_control_transfer_function_results = (
+                        True
+                    )
             if (
-                self.environment_metadata.control_script_data.control_type == ControlLawType.CLASS
+                self.environment_metadata.control_script_data.control_type
+                == ControlLawType.CLASS
                 or self.control_last_interactive_parameters is not None
             ):
-                output_amplitudes, output_decays, output_delays = self.control_law.control(
-                    last_response_srs=self.last_response_srs,
-                    last_drive_amplitudes=self.last_drive_amplitudes,
-                    last_drive_decays=self.last_drive_decays,
-                    last_drive_delays=self.last_drive_delays,
+                output_amplitudes, output_decays, output_delays = (
+                    self.control_law.control(
+                        last_response_srs=self.last_response_srs,
+                        last_drive_amplitudes=self.last_drive_amplitudes,
+                        last_drive_decays=self.last_drive_decays,
+                        last_drive_delays=self.last_drive_delays,
+                    )
                 )
             else:
-                self.log("Have not yet received control parameters from interactive control law!")
+                self.log(
+                    "Have not yet received control parameters from interactive control law!"
+                )
                 return
         else:
             raise ValueError(
@@ -458,7 +481,9 @@ class SDSEnvironment(SysIdEnvironment):
         output_decays = sds_table["decay"]
         output_delays = sds_table["delay"]
 
-        expected_rows = len(self.environment_metadata.get_sds_frequencies_w_compensation_pulse())
+        expected_rows = len(
+            self.environment_metadata.get_sds_frequencies_w_compensation_pulse()
+        )
 
         if output_amplitudes.shape[0] != expected_rows:
             raise ValueError(
@@ -509,7 +534,9 @@ class SDSEnvironment(SysIdEnvironment):
         print("Reconstructing Drives")
         # Reconstruct drive signals
         amplitudes, decays, delays = data
-        frequencies = self.environment_metadata.get_sds_frequencies_w_compensation_pulse()
+        frequencies = (
+            self.environment_metadata.get_sds_frequencies_w_compensation_pulse()
+        )
         delays = normalize_delays_for_synthesis(delays)
         drive_signals = sum_decayed_sines_reconstruction(
             frequencies,
@@ -521,7 +548,9 @@ class SDSEnvironment(SysIdEnvironment):
         )
         # Simulate responses to those drive signals
         print("Computing Impulse Response")
-        impulse_responses = np.moveaxis(np.fft.irfft(self.sysid_data.sysid_frf, axis=0), 0, -1)
+        impulse_responses = np.moveaxis(
+            np.fft.irfft(self.sysid_data.sysid_frf, axis=0), 0, -1
+        )
 
         predicted_response_time_history = np.zeros(
             (impulse_responses.shape[0], drive_signals.shape[-1])
@@ -530,13 +559,15 @@ class SDSEnvironment(SysIdEnvironment):
         for i, impulse_response_row in enumerate(impulse_responses):
             for impulse, drive in zip(impulse_response_row, drive_signals):
                 # print('Convolving {:},{:}'.format(i,j))
-                predicted_response_time_history[i, :] += sig.convolve(drive, impulse, "full")[
-                    : drive_signals.shape[-1]
-                ]
+                predicted_response_time_history[i, :] += sig.convolve(
+                    drive, impulse, "full"
+                )[: drive_signals.shape[-1]]
 
         srss = []
         print("Computing SRS")
-        evaluation_frequencies = self.environment_metadata.get_truncated_specification_frequencies()
+        evaluation_frequencies = (
+            self.environment_metadata.get_truncated_specification_frequencies()
+        )
         for signal in predicted_response_time_history:
             srss.append(
                 srs_function(
@@ -554,7 +585,10 @@ class SDSEnvironment(SysIdEnvironment):
 
     def show_test_prediction(self):
         """Sends the test predictions to the UI"""
-        for message in (SDSUICommands.CONTROL_PREDICTIONS, SDSUICommands.RUN_CONTROL_PREDICTIONS):
+        for message in (
+            SDSUICommands.CONTROL_PREDICTIONS,
+            SDSUICommands.RUN_CONTROL_PREDICTIONS,
+        ):
             self.gui_update_queue.put(
                 (
                     self.environment_name,
@@ -691,8 +725,10 @@ class SDSEnvironment(SysIdEnvironment):
             amplitudes[:, np.newaxis, :].T,
             decays[:, np.newaxis, :].T,
             delays[:, np.newaxis, :].T,
-            self.environment_metadata.sample_rate * self.hardware_metadata.output_oversample,
-            self.environment_metadata.block_size * self.hardware_metadata.output_oversample,
+            self.environment_metadata.sample_rate
+            * self.hardware_metadata.output_oversample,
+            self.environment_metadata.block_size
+            * self.hardware_metadata.output_oversample,
         )
 
         print(f"Drive signal generated with shape {drive_signal.shape}")
@@ -745,7 +781,9 @@ class SDSEnvironment(SysIdEnvironment):
 
     def count_hits_at_level(self, level_db, tol=1e-9):
         return sum(
-            1 for entry in self.hit_history if abs(entry.get("test_level_db", 0.0) - level_db) < tol
+            1
+            for entry in self.hit_history
+            if abs(entry.get("test_level_db", 0.0) - level_db) < tol
         )
 
     def complete_hit(self, full_control, full_output):
@@ -767,7 +805,9 @@ class SDSEnvironment(SysIdEnvironment):
         full_control = full_control / self.current_test_level_scale
         full_output = full_output / self.current_test_level_scale
 
-        expected_output = self.last_drive_signal[:, :: self.hardware_metadata.output_oversample]
+        expected_output = self.last_drive_signal[
+            :, :: self.hardware_metadata.output_oversample
+        ]
 
         print(
             f"Completing Hit, {expected_output.shape=}, {full_control.shape=}, {full_output.shape=}"
@@ -804,7 +844,9 @@ class SDSEnvironment(SysIdEnvironment):
         if aligned_output is None:
             self.log("Could not align measured output to expected drive signal.")
             print("Could not align output.")
-            samples_to_keep = min(full_control.shape[-1], self.environment_metadata.block_size)
+            samples_to_keep = min(
+                full_control.shape[-1], self.environment_metadata.block_size
+            )
             self.last_response_signal = full_control[..., :samples_to_keep]
             measured_drive_signal = full_output[..., :samples_to_keep]
         else:
@@ -842,7 +884,9 @@ class SDSEnvironment(SysIdEnvironment):
         self.last_measured_drive_signal = measured_drive_signal
         print("Computing SRS")
         response_srs = []
-        evaluation_frequencies = self.environment_metadata.get_truncated_specification_frequencies()
+        evaluation_frequencies = (
+            self.environment_metadata.get_truncated_specification_frequencies()
+        )
         for signal in self.last_response_signal:
             response_srs.append(
                 srs_function(
@@ -883,13 +927,15 @@ class SDSEnvironment(SysIdEnvironment):
                 ControlLawType.CLASS,
                 ControlLawType.INTERACTIVE_CLASS,
             ):
-                output_amplitudes, output_decays, output_delays = self.control_law.control(
-                    last_response_srs=self.last_response_srs,
-                    last_response_signals=self.last_response_signal,
-                    last_drive_amplitudes=self.last_drive_amplitudes,
-                    last_drive_decays=self.last_drive_decays,
-                    last_drive_delays=self.last_drive_delays,
-                    last_drive_signals=measured_drive_signal,
+                output_amplitudes, output_decays, output_delays = (
+                    self.control_law.control(
+                        last_response_srs=self.last_response_srs,
+                        last_response_signals=self.last_response_signal,
+                        last_drive_amplitudes=self.last_drive_amplitudes,
+                        last_drive_decays=self.last_drive_decays,
+                        last_drive_delays=self.last_drive_delays,
+                        last_drive_signals=measured_drive_signal,
+                    )
                 )
             else:
                 raise ValueError("Unsupported SDS control law type")
@@ -953,25 +999,38 @@ class SDSEnvironment(SysIdEnvironment):
         """
         print("Monitoring Hit")
         if not self.active or not self.sequence_active:
-            print(f"Monitoring cancelled because {self.active=} or {self.sequence_active=}")
+            print(
+                f"Monitoring cancelled because {self.active=} or {self.sequence_active=}"
+            )
             return
 
         # Case 1: a hit is currently active
         if self.hit_in_progress:
             print("Monitoring: A hit is currently in progress.")
             try:
-                acquisition_data, last_acquisition = self.queue_container.data_in_queue.get_nowait()
+                acquisition_data, last_acquisition = (
+                    self.queue_container.data_in_queue.get_nowait()
+                )
 
-                control_data = acquisition_data[self.environment_metadata.control_channel_indices]
+                control_data = acquisition_data[
+                    self.environment_metadata.control_channel_indices
+                ]
                 if self.environment_metadata.response_transformation_matrix is not None:
                     control_data = (
-                        self.environment_metadata.response_transformation_matrix @ control_data
+                        self.environment_metadata.response_transformation_matrix
+                        @ control_data
                     )
 
-                output_data = acquisition_data[self.environment_metadata.output_channel_indices]
-                if self.environment_metadata.reference_transformation_matrix is not None:
+                output_data = acquisition_data[
+                    self.environment_metadata.output_channel_indices
+                ]
+                if (
+                    self.environment_metadata.reference_transformation_matrix
+                    is not None
+                ):
                     output_data = (
-                        self.environment_metadata.reference_transformation_matrix @ output_data
+                        self.environment_metadata.reference_transformation_matrix
+                        @ output_data
                     )
                 print(f"Monitoring hit, {control_data.shape=}, {output_data.shape=}")
                 self.current_hit_control_data.append(control_data)
@@ -980,10 +1039,14 @@ class SDSEnvironment(SysIdEnvironment):
                 if last_acquisition:
                     self.log("Received last acquisition block for SDS hit")
 
-                    full_control = np.concatenate(self.current_hit_control_data, axis=-1)
+                    full_control = np.concatenate(
+                        self.current_hit_control_data, axis=-1
+                    )
                     full_output = np.concatenate(self.current_hit_output_data, axis=-1)
 
-                    print(f"Received last acquisition, {full_control.shape=}, {full_output.shape=}")
+                    print(
+                        f"Received last acquisition, {full_control.shape=}, {full_output.shape=}"
+                    )
                     print("Completing hit.")
 
                     self.complete_hit(full_control, full_output)
@@ -996,11 +1059,16 @@ class SDSEnvironment(SysIdEnvironment):
 
                     # Automatic mode: stop if requested or threshold reached
                     if self.stop_requested:
-                        print("Using automatic hits, but stop was requested, finishing sequence.")
+                        print(
+                            "Using automatic hits, but stop was requested, finishing sequence."
+                        )
                         self.finish_sequence()
                         return
 
-                    if self.hits_at_target >= self.run_instructions.target_hits_at_level:
+                    if (
+                        self.hits_at_target
+                        >= self.run_instructions.target_hits_at_level
+                    ):
                         print("Number of requested hits completed, finishing sequence.")
                         self.finish_sequence()
                         return
@@ -1010,8 +1078,12 @@ class SDSEnvironment(SysIdEnvironment):
                     self.pending_next_hit_time = (
                         self.last_hit_completion_time + self.automatic_interval
                     )
-                    self.log(f"Next automatic hit time set to {self.pending_next_hit_time:.3f}")
-                    print(f"Next automatic hit time set to {self.pending_next_hit_time:.3f}")
+                    self.log(
+                        f"Next automatic hit time set to {self.pending_next_hit_time:.3f}"
+                    )
+                    print(
+                        f"Next automatic hit time set to {self.pending_next_hit_time:.3f}"
+                    )
 
                 if self.sequence_active:
                     print("Sequence active, continuing to monitor hits.")
@@ -1036,7 +1108,9 @@ class SDSEnvironment(SysIdEnvironment):
                 f"Waiting between automatic hits: {self.automatic_hits=}, {self.pending_next_hit_time=}"
             )
             if self.stop_requested:
-                print("Using automatic hits, but stop was requested, finishing sequence.")
+                print(
+                    "Using automatic hits, but stop was requested, finishing sequence."
+                )
                 self.finish_sequence()
                 return
 
@@ -1075,7 +1149,9 @@ class SDSEnvironment(SysIdEnvironment):
 
         self.clear_active()
         print("Sending environment ended to GUI update queue.")
-        self.gui_update_queue.put((self.environment_name, (UICommands.ENVIRONMENT_ENDED, None)))
+        self.gui_update_queue.put(
+            (self.environment_name, (UICommands.ENVIRONMENT_ENDED, None))
+        )
 
     def stop_environment(self, data):
         """
@@ -1117,7 +1193,8 @@ class SDSEnvironment(SysIdEnvironment):
                         ),
                         "run_sds_table": (
                             self.run_sds_table.copy()
-                            if self.allow_automatic_updates and self.run_sds_table is not None
+                            if self.allow_automatic_updates
+                            and self.run_sds_table is not None
                             else None
                         ),
                         "total_hits": self.total_hits,
@@ -1162,16 +1239,19 @@ class SDSEnvironment(SysIdEnvironment):
                 [entry.get("timestamp", "") for entry in self.hit_history], dtype=str
             ),
             "test_level_db": np.array(
-                [entry.get("test_level_db", np.nan) for entry in self.hit_history], dtype=float
+                [entry.get("test_level_db", np.nan) for entry in self.hit_history],
+                dtype=float,
             ),
             "counted_at_target": np.array(
-                [entry.get("counted_at_target", False) for entry in self.hit_history], dtype=bool
+                [entry.get("counted_at_target", False) for entry in self.hit_history],
+                dtype=bool,
             ),
             "total_hits": np.array(
                 [entry.get("total_hits", -1) for entry in self.hit_history], dtype=int
             ),
             "hits_at_target": np.array(
-                [entry.get("hits_at_target", -1) for entry in self.hit_history], dtype=int
+                [entry.get("hits_at_target", -1) for entry in self.hit_history],
+                dtype=int,
             ),
             "target_hits_at_level": np.array(
                 [
@@ -1211,11 +1291,15 @@ class SDSEnvironment(SysIdEnvironment):
                     "sds_drive_channels", self.run_sds_table["amplitude"].shape[1]
                 )
 
-                var = group.createVariable("run_table_frequency", "f8", ("sds_frequencies",))
+                var = group.createVariable(
+                    "run_table_frequency", "f8", ("sds_frequencies",)
+                )
                 var[...] = self.run_sds_table["frequency"]
 
                 var = group.createVariable(
-                    "run_table_amplitude", "f8", ("sds_frequencies", "sds_drive_channels")
+                    "run_table_amplitude",
+                    "f8",
+                    ("sds_frequencies", "sds_drive_channels"),
                 )
                 var[...] = self.run_sds_table["amplitude"]
 
@@ -1260,8 +1344,12 @@ class SDSEnvironment(SysIdEnvironment):
 
             # Save most recent measured SRS
             if self.last_response_srs is not None:
-                group.createDimension("measured_srs_frequencies", self.last_response_srs.shape[0])
-                group.createDimension("measured_srs_channels", self.last_response_srs.shape[1])
+                group.createDimension(
+                    "measured_srs_frequencies", self.last_response_srs.shape[0]
+                )
+                group.createDimension(
+                    "measured_srs_channels", self.last_response_srs.shape[1]
+                )
                 var = group.createVariable(
                     "measured_response_srs",
                     "f8",
@@ -1319,7 +1407,9 @@ class SDSEnvironment(SysIdEnvironment):
                     var = group.createVariable(key, "i1", ("hit_history_length",))
                     var[...] = value.astype(np.int8)
                 else:
-                    var = group.createVariable(key, value.dtype.str, ("hit_history_length",))
+                    var = group.createVariable(
+                        key, value.dtype.str, ("hit_history_length",)
+                    )
                     var[...] = value
 
             netcdf_dataset.close()
@@ -1334,8 +1424,12 @@ class SDSEnvironment(SysIdEnvironment):
             }
 
             if self.run_sds_table is not None:
-                output_dict["run_table_frequency"] = np.array(self.run_sds_table["frequency"])
-                output_dict["run_table_amplitude"] = np.array(self.run_sds_table["amplitude"])
+                output_dict["run_table_frequency"] = np.array(
+                    self.run_sds_table["frequency"]
+                )
+                output_dict["run_table_amplitude"] = np.array(
+                    self.run_sds_table["amplitude"]
+                )
                 output_dict["run_table_delay"] = np.array(self.run_sds_table["delay"])
                 output_dict["run_table_decay"] = np.array(self.run_sds_table["decay"])
 
@@ -1345,7 +1439,9 @@ class SDSEnvironment(SysIdEnvironment):
                 )
 
             if self.last_response_signal is not None:
-                output_dict["measured_response_time_history"] = np.array(self.last_response_signal)
+                output_dict["measured_response_time_history"] = np.array(
+                    self.last_response_signal
+                )
 
             if self.last_response_srs is not None:
                 output_dict["measured_response_srs"] = np.array(self.last_response_srs)
@@ -1373,8 +1469,12 @@ class SDSEnvironment(SysIdEnvironment):
             }
 
             if self.run_sds_table is not None:
-                output_dict["run_table_frequency"] = np.array(self.run_sds_table["frequency"])
-                output_dict["run_table_amplitude"] = np.array(self.run_sds_table["amplitude"])
+                output_dict["run_table_frequency"] = np.array(
+                    self.run_sds_table["frequency"]
+                )
+                output_dict["run_table_amplitude"] = np.array(
+                    self.run_sds_table["amplitude"]
+                )
                 output_dict["run_table_delay"] = np.array(self.run_sds_table["delay"])
                 output_dict["run_table_decay"] = np.array(self.run_sds_table["decay"])
 
@@ -1384,7 +1484,9 @@ class SDSEnvironment(SysIdEnvironment):
                 )
 
             if self.last_response_signal is not None:
-                output_dict["measured_response_time_history"] = np.array(self.last_response_signal)
+                output_dict["measured_response_time_history"] = np.array(
+                    self.last_response_signal
+                )
 
             if self.last_response_srs is not None:
                 output_dict["measured_response_srs"] = np.array(self.last_response_srs)

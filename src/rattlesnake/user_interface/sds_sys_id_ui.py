@@ -1410,7 +1410,9 @@ class SDSUI(SysIdEnvironmentUI):
             self.run_widget.control_channel_selector.blockSignals(True)
             self.run_widget.control_channel_selector.clear()
             for i, control_name in enumerate(self.initialized_control_names):
-                self.run_widget.control_channel_selector.addItem(f"{i + 1}: {control_name}")
+                self.run_widget.control_channel_selector.addItem(
+                    f"{i + 1}: {control_name}"
+                )
             self.run_widget.control_channel_selector.blockSignals(False)
 
             self.prediction_table.sds_table = None
