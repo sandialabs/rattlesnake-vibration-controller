@@ -43,7 +43,7 @@ import scipy.signal as sig
 from rattlesnake.environment.random_vibration_sys_id_utilities import (
     load_specification,
 )
-from rattlesnake.environment.abstract_interactive_control_law import (
+from rattlesnake.control_laws.abstract_interactive_control_law import (
     AbstractControlLawComputation,
 )
 from rattlesnake.environment.environment_utilities import (
@@ -64,11 +64,11 @@ from rattlesnake.utilities import (
     RattlesnakeError,
     VerboseMessageQueue,
     db2scale,
-    load_control_module,
     worksheet_cell_str,
     _direction_map,
 )
-from rattlesnake.environment.abstract_interactive_control_law import ControlLawCommands
+from rattlesnake.control_laws.abstract_interactive_control_law import ControlLawCommands
+from rattlesnake.control_laws.control_law_utilities import load_control_module
 from rattlesnake.process.data_collector import (
     Acceptance,
     AcquisitionType,
@@ -96,7 +96,7 @@ from rattlesnake.process.spectral_processing import (
 from rattlesnake.user_interface.ui_utilities import UICommands
 
 CONTROL_TYPE = EnvironmentType.RANDOM
-DEFAULT_CONTROL_SCRIPT = "rattlesnake.environment.random_vibration_sys_id_control_law"
+DEFAULT_CONTROL_SCRIPT = "rattlesnake.control_laws.random_vibration_sys_id_control_law"
 DEFAULT_CONTROL_FUNCTION = "pseudoinverse_control"
 
 
@@ -109,16 +109,19 @@ class RandomVibrationCommands(EnvironmentCommands):
     RECOMPUTE_PREDICTION = 2
     CHANGE_SPECIFICATION = 3
     SAVE_CONTROL_DATA = 4
+    SET_CONTINUOUS_RUN = 5
 
     VALID_PROFILE_COMMANDS = (
         ADJUST_TEST_LEVEL,
         CHANGE_SPECIFICATION,
         SAVE_CONTROL_DATA,
+        SET_CONTINUOUS_RUN,
     )
     VALID_DATA = {
         ADJUST_TEST_LEVEL: float,
         CHANGE_SPECIFICATION: str,
         SAVE_CONTROL_DATA: str,
+        SET_CONTINUOUS_RUN: type(None),
     }
 
 
@@ -453,8 +456,12 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
             )
 
         if inspect.isgeneratorfunction(function):
-            actual_type = 1
-        elif inspect.isclass(function) and issubclass(
+            raise RattlesnakeError(
+                f"{self.environment_name} control function "
+                f"{self.control_python_function} is a generator; "
+                "generator control laws are no longer supported"
+            )
+        if inspect.isclass(function) and issubclass(
             function, AbstractControlLawComputation
         ):
             actual_type = 3
@@ -955,8 +962,11 @@ class RandomVibrationMetadata(SysIdEnvironmentMetadata):
             function = getattr(python_control_module, control_python_function)
             control_python_function_type = None
             if inspect.isgeneratorfunction(function):
-                control_python_function_type = 1
-            elif inspect.isclass(function) and issubclass(
+                raise RattlesnakeError(
+                    f"Control function {control_python_function} is a generator; "
+                    "generator control laws are no longer supported"
+                )
+            if inspect.isclass(function) and issubclass(
                 function, AbstractControlLawComputation
             ):
                 control_python_function_type = 3
@@ -1194,6 +1204,9 @@ class RandomVibrationEnvironment(SysIdEnvironment):
             RandomVibrationCommands.CHANGE_SPECIFICATION, self.change_specification
         )
         self.map_command(
+            RandomVibrationCommands.SET_CONTINUOUS_RUN, self.set_continuous_run
+        )
+        self.map_command(
             RandomVibrationCommands.CHECK_FOR_COMPLETE_SHUTDOWN,
             self.check_for_control_shutdown,
         )
@@ -1383,6 +1396,13 @@ class RandomVibrationEnvironment(SysIdEnvironment):
                 self.environment_name,
                 (RandomVibrationUICommands.ADJUST_TEST_LEVEL, data),
             )
+        )
+
+    def set_continuous_run(self, data=None):
+        """Sets the test to run continuously until stopped"""
+        self.log("Continuous run turned on")
+        self.gui_update_queue.put(
+            (self.environment_name, (RandomVibrationCommands.SET_CONTINUOUS_RUN, data))
         )
 
     def send_interactive_command(self, command):

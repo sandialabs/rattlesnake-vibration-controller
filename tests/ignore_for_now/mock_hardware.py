@@ -44,7 +44,7 @@ def hardware_output_dict():
 # region Import
 def acquisition_dict():
     acquisition_dict = {
-        HardwareType.NONE: "rattlesnake.testing.mock_hardware.MockHardwareAcqusition",
+        HardwareType.NONE: "ignore_for_now.mock_hardware.MockHardwareAcquisition",
         HardwareType.NI_DAQMX: "rattlesnake.hardware.nidaqmx_hardware_multitask.NIDAQmxAcquisition",
         HardwareType.LAN_XI: "rattlesnake.hardware.lanxi_hardware_multiprocessing.LanXIAcquisition",
         HardwareType.DP_QUATTRO: "rattlesnake.hardware.data_physics_hardware.DataPhysicsAcquisition",

@@ -12,7 +12,7 @@ from qtpy.QtCore import Qt, QTimer
 from qtpy.QtGui import QColor
 
 from rattlesnake.engine import RattlesnakeController
-from rattlesnake.environment.abstract_interactive_control_law import (
+from rattlesnake.control_laws.abstract_interactive_control_law import (
     AbstractControlLawComputation,
     ControlLawUICommands,
 )
@@ -43,10 +43,13 @@ from rattlesnake.user_interface.ui_utilities import (
     multiline_plotter,
     axis_label,
 )
+from rattlesnake.control_laws.control_law_utilities import (
+    load_control_module,
+    resolve_control_script,
+)
 from rattlesnake.utilities import (
     _direction_map,
     DIRECTORY,
-    load_control_module,
 )
 
 CONTROL_TYPE = EnvironmentType.RANDOM
@@ -869,6 +872,8 @@ class RandomVibrationUI(SysIdEnvironmentUI):
         """
         if default:
             filename = DEFAULT_CONTROL_SCRIPT
+        elif filename is not None:
+            filename = resolve_control_script(filename)
         if filename is None:
             filename, _ = QtWidgets.QFileDialog.getOpenFileName(
                 self.definition_widget,
@@ -884,9 +889,9 @@ class RandomVibrationUI(SysIdEnvironmentUI):
                 for function in inspect.getmembers(self.python_control_module)
                 if (
                     inspect.isfunction(function[1])
+                    and not inspect.isgeneratorfunction(function[1])
                     and len(inspect.signature(function[1]).parameters) >= 12
                 )
-                or inspect.isgeneratorfunction(function[1])
                 or (
                     inspect.isclass(function[1])
                     and all(
@@ -945,8 +950,8 @@ class RandomVibrationUI(SysIdEnvironmentUI):
         except AttributeError:
             return
         if inspect.isgeneratorfunction(function):
-            self.control_function_type = 1
-        elif inspect.isclass(function) and issubclass(
+            return  # Generator control laws are no longer supported
+        if inspect.isclass(function) and issubclass(
             function, AbstractControlLawComputation
         ):
             self.control_function_type = 3
@@ -1539,6 +1544,10 @@ class RandomVibrationUI(SysIdEnvironmentUI):
         """
         self.run_widget.current_test_level_selector.setValue(float(test_level))
 
+    def set_continuous_run(self, data):  # pylint: disable=unused-argument
+        """Sets the test to run continously"""
+        self.run_widget.continuous_test_radiobutton.setChecked(True)
+
     def show_magnitude_window(self, item):
         """Creates a window showing the magnitude of a signal when an item is double-clicked"""
         index = self.run_widget.test_response_error_list.row(item)
@@ -1863,6 +1872,8 @@ class RandomVibrationUI(SysIdEnvironmentUI):
                 pass
             case RandomVibrationCommands.CHANGE_SPECIFICATION:
                 pass
+            case RandomVibrationCommands.SET_CONTINUOUS_RUN:
+                self.set_continuous_run(data)
             case UICommands.ENABLE:
                 widget = None
                 for parent in [

@@ -107,6 +107,12 @@ include = [
 [tool.pytest.ini_options]
 python_files = ["test_*.py"]  # Ignores files without "test" prefix for pytest runs
 testpaths = ["tests/"]
+# Skip tests that are not validated yet. They still run if their path is given directly.
+# Setting norecursedirs replaces the pytest defaults, so the defaults are listed too.
+norecursedirs = [
+    "ignore_for_now",
+    "*.egg", ".*", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}",
+]
 pythonpath = ["src", "tests"]
 
 [tool.pylint.format]

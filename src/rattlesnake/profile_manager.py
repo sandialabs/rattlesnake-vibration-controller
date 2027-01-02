@@ -1,43 +1,41 @@
-"""Classes for validating and running a test profile of timed events.
+"""
+Classes for validating and running a test profile of timed events.
 
-A profile event list schedules commands (e.g., start/stop an environment,
-start/stop streaming) to be fired at specific timestamps during a test.
+A profile event list schedules commands (e.g., start/stop an environment, start/stop
+streaming) to be fired at specific timestamps during a test.
 
-Rattlesnake Vibration Control Software
-Copyright (C) 2021  National Technology & Engineering Solutions of Sandia, LLC
-(NTESS). Under the terms of Contract DE-NA0003525 with NTESS, the U.S.
-Government retains certain rights in this software.
+Rattlesnake Vibration Control Software Copyright (C) 2021  National Technology &
+Engineering Solutions of Sandia, LLC (NTESS). Under the terms of Contract DE-NA0003525
+with NTESS, the U.S. Government retains certain rights in this software.
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+This program is free software: you can redistribute it and/or modify it under the terms
+of the GNU General Public License as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version.
 
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE.  See the GNU General Public License for more details.
 
-You should have received a copy of the GNU General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>.
+You should have received a copy of the GNU General Public License along with this
+program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
-import threading
 import multiprocessing.queues as mp_queues
+import threading
 from datetime import datetime
 from enum import Enum
 from typing import Any, List
 
+from rattlesnake.environment.abstract_environment import EnvironmentInstructions
+from rattlesnake.environment.environment_registry import ENVIRONMENT_COMMANDS
+from rattlesnake.environment.environment_utilities import EnvironmentType
+from rattlesnake.user_interface.ui_utilities import UICommands
 from rattlesnake.utilities import (
     GlobalCommands,
     QueueContainer,
     RattlesnakeError,
     VerboseMessageQueue,
 )
-from rattlesnake.environment.environment_utilities import EnvironmentType
-from rattlesnake.user_interface.ui_utilities import UICommands
-from rattlesnake.environment.abstract_environment import EnvironmentInstructions
-from rattlesnake.environment.environment_registry import ENVIRONMENT_COMMANDS
 
 EXTRA_CLOSEOUT_TIME = 0.1  # Adds seconds to let the last profile event happen
 TASK_NAME = "Profile Manager"
@@ -111,6 +109,7 @@ class ProfileEvent:
 
         Unit Tests
         ----------
+        test_profile_event_init
         """
         self.timestamp = timestamp
         self.environment_name = environment_name
@@ -132,6 +131,7 @@ class ProfileEvent:
 
         Unit Tests
         ----------
+        test_profile_event_properties
         """
         return self._environment_type
 
@@ -143,11 +143,12 @@ class ProfileEvent:
         Returns
         -------
         str or None
-            Queue name of ``environment_name``, "Global" for controller-wide
-            commands, or ``None`` if it has not been assigned.
+            Queue name of ``environment_name``, "Global" for controller-wide commands,
+            or ``None`` if it has not been assigned.
 
         Unit Tests
         ----------
+        test_profile_event_properties
         """
         return self._queue_name
 
@@ -174,6 +175,12 @@ class ProfileEvent:
 
         Unit Tests
         ----------
+        test_profile_event_validate_global_events
+        test_profile_event_validate_start_environment_instruction
+        test_profile_event_validate_start_environment_instruction_wrong_name
+        test_profile_event_validate_start_environment_instruction_wrong_type
+        test_profile_event_validate_environment_profile_command
+        test_profile_event_validate_environment_profile_command_wrong_data
         """
         # Check if environment_name is a string
         if not isinstance(self.environment_name, str):
@@ -272,6 +279,8 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_init
+        test_profile_manager_command_map
         """
         self._log_file_queue = queue_container.log_file_queue
         self._controller_command_queue = queue_container.controller_command_queue
@@ -301,6 +310,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_properties
         """
         return self._log_file_queue
 
@@ -316,6 +326,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_properties
         """
         return self._controller_command_queue
 
@@ -342,6 +353,9 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_validate_profile_list
+        test_profile_manager_validate_profile_list_sorts_by_timestamp
+        test_profile_manager_validate_profile_list_unimplemented_command
         """
         for profile_event in profile_event_list:
             if not isinstance(profile_event, ProfileEvent):
@@ -375,6 +389,8 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_start_profile
+        test_profile_manager_start_profile_empty_list
         """
         self.log("Starting Profile")
         self.profile_timers = []
@@ -421,6 +437,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_fire_profile_event
         """
         self.log(f"Profile Firing Event {queue_name} {command} {data}")
         self.command_map[command](queue_name, command, data)
@@ -434,6 +451,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_stop_profile
         """
         self.log("Stopping Profile")
         for timer in self.profile_timers:
@@ -461,6 +479,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_stop_hardware
         """
         self.controller_command_queue.put(
             TASK_NAME, (GlobalCommands.STOP_HARDWARE, None)
@@ -486,6 +505,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_start_streaming
         """
         self.controller_command_queue.put(
             TASK_NAME, (GlobalCommands.START_STREAMING, False)
@@ -508,6 +528,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_stop_streaming
         """
         self.controller_command_queue.put(
             TASK_NAME, (GlobalCommands.STOP_STREAMING, None)
@@ -532,6 +553,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_start_environment
         """
         instructions = data
         self.controller_command_queue.put(
@@ -557,6 +579,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_stop_environment
         """
         self.controller_command_queue.put(
             TASK_NAME, (GlobalCommands.STOP_ENVIRONMENT, queue_name)
@@ -581,6 +604,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_send_environment_command
         """
         self.controller_command_queue.put(
             TASK_NAME,
@@ -597,6 +621,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_fire_closeout_event
         """
         self.controller_command_queue.put(
             TASK_NAME, (GlobalCommands.PROFILE_CLOSEOUT, None)
@@ -613,6 +638,7 @@ class ProfileManager:
 
         Unit Tests
         ----------
+        test_profile_manager_log
         """
         self.log_file_queue.put(f"{datetime.now()}: {TASK_NAME} -- {message}\n")
 

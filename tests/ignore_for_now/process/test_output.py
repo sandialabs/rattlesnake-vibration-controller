@@ -2,13 +2,13 @@ from rattlesnake.process.output import OutputProcess, output_process
 from rattlesnake.process.abstract_message_process import AbstractMessageProcess
 from rattlesnake.hardware.hardware_utilities import HardwareType
 from rattlesnake.utilities import GlobalCommands
-from rattlesnake.testing.mock_hardware import (
+from ignore_for_now.mock_hardware import (
     MockHardwareMetadata,
     hardware_metadata_dict,
     hardware_output_dict,
     IMPLEMENTED_HARDWARE,
 )
-from rattlesnake.testing.mock_environment import MockEnvironmentMetadata
+from ignore_for_now.mock_environment import MockEnvironmentMetadata
 from rattlesnake.testing.mock_utilities import (
     mock_queue_container,
     mock_event_container,

@@ -1,14 +1,14 @@
+import atexit
 import inspect
-from unittest import mock
-import threading
+import multiprocessing as mp
 import queue as thqueue
 import signal
+import threading
+from unittest import mock
 
 import numpy as np
 
-from rattlesnake.hardware.hardware_utilities import Channel, HardwareType
-from rattlesnake.hardware.skeleton_hardware import SkeletonHardwareMetadata
-from rattlesnake.hardware.hardware_registry import UNIMPLEMENTED_HARDWARE
+from rattlesnake.environment.environment_registry import UNIMPLEMENTED_ENVIRONMENT
 from rattlesnake.environment.environment_utilities import EnvironmentType
 from rattlesnake.environment.skeleton_environment import (
     SkeletonEnvironment,
@@ -21,18 +21,21 @@ from rattlesnake.environment.skeleton_sys_id_environment import (
     SkeletonSysIdMetadata,
     SkeletonSysIdQueues,
 )
-from rattlesnake.environment.environment_registry import UNIMPLEMENTED_ENVIRONMENT
+from rattlesnake.hardware.hardware_registry import UNIMPLEMENTED_HARDWARE
+from rattlesnake.hardware.hardware_utilities import Channel, HardwareType
+from rattlesnake.hardware.skeleton_hardware import SkeletonHardwareMetadata
 from rattlesnake.process.abstract_sysid_data_analysis import (
     SysIdDataPackage,
     SysIdMetadata,
 )
-from rattlesnake.utilities import QueueContainer, EventContainer, VerboseMessageQueue
-import multiprocessing as mp
+from rattlesnake.utilities import EventContainer, QueueContainer, VerboseMessageQueue
 
 MAX_ENVIRONMENTS = 4
 
+QUEUE_DRAIN_TIMEOUT = 0.5
 
-# region Main
+
+# region Functions
 def instantiate_with_mocks(cls, **overrides):
     """
     Instantiate `cls` by passing a MagicMock for every constructor argument,
@@ -61,6 +64,34 @@ def instantiate_with_mocks(cls, **overrides):
             keyword_args[name] = value
 
     return cls(*positional_args, **keyword_args)
+
+
+# region Main
+def release_mock_controller(rattlesnake):
+    """Discard a controller that was built with mocked processes.
+
+    The controller registers ``shutdown`` with ``atexit`` and calls it from
+    ``__del__``. Shutdown waits at least ``CLOSE_TIMEOUT`` seconds, so every
+    controller left alive used to add about 5 s to the end of the test run.
+    These controllers have no real processes, threads or managers to stop
+    (they are mocks), so skip shutdown instead of running it.
+    ``test_rattlesnake_shutdown`` in ``test_engine.py`` covers shutdown itself.
+
+    Parameters
+    ----------
+    rattlesnake : RattlesnakeController
+        Controller created while ``mp.Process``, ``threading.Thread`` and
+        ``mp.Manager`` were patched.
+    """
+    atexit.unregister(rattlesnake.shutdown)
+    rattlesnake._shutdown_complete = True  # pylint: disable=protected-access
+
+
+class NoQsizeQueue(thqueue.Queue):
+    """A queue whose qsize() raises like multiprocessing.Queue does on macOS."""
+
+    def qsize(self):
+        raise NotImplementedError
 
 
 def mock_queue_container(use_thread=True):
@@ -214,16 +245,22 @@ def clear_verbose_queue(queue, task_name, verbose_array):
 
         # Clear the queue and store data to verbose_array
         idx = 0
-        while not queue.empty():
-            output_value = queue.get(task_name)
+        while True:
+            try:
+                output_value = queue.get(task_name, timeout=QUEUE_DRAIN_TIMEOUT)
+            except thqueue.Empty:
+                break
             verbose_array[idx] = output_value[1]
             idx += 1
 
 
 def clear_log_queue(queue, log_string):
     """Get string from queue and store it to the log_string bstring."""
-    while not queue.empty():
-        output_string = queue.get()
+    while True:
+        try:
+            output_string = queue.get(timeout=QUEUE_DRAIN_TIMEOUT)
+        except thqueue.Empty:
+            break
         output_string = output_string.encode("utf-8")
         log_string.value = log_string.value + output_string
 
@@ -236,9 +273,26 @@ def keyboard_interrupt():
 
 
 # region Hardware
+# TODO: Need to get NIDAQmx on test server
 IMPLEMENTED_HARDWARE = [
-    hardware for hardware in HardwareType if hardware not in UNIMPLEMENTED_HARDWARE
+    hardware
+    for hardware in HardwareType
+    if hardware not in (*UNIMPLEMENTED_HARDWARE, HardwareType.NI_DAQMX)
 ]
+
+# Hardware specific metadata arguments that get written to workbooks and netCDF files.
+# MagicMocks cannot be written to file, so use placeholder strings when testing that the
+# abstract metadata is saved and loaded.
+SAVED_HARDWARE_PLACEHOLDERS = {
+    name: name
+    for name in (
+        "hardware_file",
+        "damping_ratio",
+        "maximum_acquisition_processes",
+        "task_trigger",
+        "output_trigger_generator",
+    )
+}
 
 
 def mock_channel_list():
@@ -398,7 +452,7 @@ def skeleton_sysid_environment(**overrides):
 
 # endregion
 
-# region System Id Helpers
+# region SysId Helpers
 """Helpers for testing the system-identification environments.
 
 These helpers build small, deterministic objects for testing the sys-id

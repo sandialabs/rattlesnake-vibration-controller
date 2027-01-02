@@ -11,7 +11,7 @@ from rattlesnake.environment.environment_registry import (
     SYSID_ENVIRONMENTS,
 )
 from rattlesnake.environment.time_environment import TimeEnvironment, TimeMetadata
-from .mock_utilities import mock_channel_list_bools
+from rattlesnake.testing.mock_utilities import mock_channel_list_bools
 from unittest import mock
 from enum import Enum
 

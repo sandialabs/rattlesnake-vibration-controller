@@ -1,29 +1,25 @@
 """
 Main Rattlesnake controller engine.
 
-This module defines the high-level controller object responsible for
-constructing queues and events, starting controller subprocesses, managing
-hardware and environment metadata, starting acquisition and output,
-handling system identification workflows, managing streaming and profiles,
-and shutting down the controller cleanly.
+This module defines the high-level controller object responsible for constructing queues
+and events, starting controller subprocesses, managing hardware and environment
+metadata, starting acquisition and output, handling system identification workflows,
+managing streaming and profiles, and shutting down the controller cleanly.
 
-Rattlesnake Vibration Control Software
-Copyright (C) 2021  National Technology & Engineering Solutions of Sandia, LLC
-(NTESS). Under the terms of Contract DE-NA0003525 with NTESS, the U.S.
-Government retains certain rights in this software.
+Rattlesnake Vibration Control Software Copyright (C) 2021  National Technology &
+Engineering Solutions of Sandia, LLC (NTESS). Under the terms of Contract DE-NA0003525
+with NTESS, the U.S. Government retains certain rights in this software.
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+This program is free software: you can redistribute it and/or modify it under the terms
+of the GNU General Public License as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version.
 
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE.  See the GNU General Public License for more details.
 
-You should have received a copy of the GNU General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>.
+You should have received a copy of the GNU General Public License along with this
+program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
 import atexit
@@ -88,8 +84,8 @@ class RattlesnakeState(Enum):
     """
     Enumeration of high-level controller states.
 
-    The controller state is computed from the attributes of the controller and
-    different event flags within the acquisition, output, and environment processes.
+    The controller state is computed from the attributes of the controller and different
+    event flags within the acquisition, output, and environment processes.
 
     Attributes
     ----------
@@ -128,38 +124,36 @@ class RattlesnakeState(Enum):
 # region Controller
 class RattlesnakeController:
     """
-    The main controller that owns the process queues, synchronization events,
-    subprocess handles, environment manager, profile manager, and stored
-    metadata needed to run tests. It provides the public API
-    for initializing hardware, initializing environments, starting and stopping
-    acquisition, starting and stopping environments, running system
-    identification, managing streaming, managing profiles, loading and saving
-    templates, and shutting down all subprocesses.
+    The main controller that owns the process queues, synchronization events, subprocess
+    handles, environment manager, profile manager, and stored metadata needed to run
+    tests. It provides the public API for initializing hardware, initializing
+    environments, starting and stopping acquisition, starting and stopping environments,
+    running system identification, managing streaming, managing profiles, loading and
+    saving templates, and shutting down all subprocesses.
 
     Parameters
     ----------
     threaded : bool, optional
-        If ``True``, worker components are started as threads and use
-        thread-compatible queues and events. If ``False``, worker components
-        are started as multiprocessing processes. Defaults to ``THREADING``.
+        If ``True``, worker components are started as threads and use thread-compatible
+        queues and events. If ``False``, worker components are started as
+        multiprocessing processes. Defaults to ``THREADING``.
     timeout : float, optional
-        Timeout in seconds used by blocking operations while waiting for
-        subprocess ready or active events. Defaults to ``40``.
+        Timeout in seconds used by blocking operations while waiting for subprocess
+        ready or active events. Defaults to ``40``.
 
     Attributes
     ----------
     queue_container : QueueContainer
-        Container holding controller, acquisition, output, streaming, GUI,
-        sync, hardware, and environment queues.
+        Container holding controller, acquisition, output, streaming, GUI, sync,
+        hardware, and environment queues.
     event_container : EventContainer
-        Container holding ready, close, active, system-identification, and
-        watchdog events.
-    environment_manager : EnvironmentManager
-        Manager responsible for environment metadata, environment processes,
-        queue names, and environment validation.
-    profile_manager : ProfileManager
-        Manager responsible for validating, starting, and stopping profile
+        Container holding ready, close, active, system-identification, and watchdog
         events.
+    environment_manager : EnvironmentManager
+        Manager responsible for environment metadata, environment processes, queue
+        names, and environment validation.
+    profile_manager : ProfileManager
+        Manager responsible for validating, starting, and stopping profile events.
     hardware_metadata : HardwareMetadata or None
         Current hardware metadata stored by the controller.
     environment_metadata : dict of str to EnvironmentMetadata
@@ -176,19 +170,16 @@ class RattlesnakeController:
         Whether public API operations wait for process ready and active events.
     timeout : float
         Timeout used by blocking wait operations.
-
-    Unit Tests
-    ----------
     """
 
     def __init__(self, *, threaded: bool = THREADING, timeout: float = 40) -> None:
         """
-        Initializes a blank rattlesnake controller object and spins up
-        multiple processes required to run a vibration test.
+        Initializes a blank rattlesnake controller object and spins up multiple
+        processes required to run a vibration test.
 
-        Creates the log process, queue container, event container, controller
-        process, acquisition process, output process, streaming process,
-        environment manager, and profile manager.
+        Creates the log process, queue container, event container, controller process,
+        acquisition process, output process, streaming process, environment manager, and
+        profile manager.
 
         Parameters
         ----------
@@ -201,6 +192,8 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_init
+        test_rattlesnake_properties
         """
         # Shutdown behavior
         self._shutdown_complete = False
@@ -465,8 +458,8 @@ class RattlesnakeController:
 
         The state is computed from whether hardware metadata is stored, whether
         environment metadata is stored, whether acquisition and output are active,
-        whether any environment is active, and whether any environment has active
-        system identification.
+        whether any environment is active, and whether any environment has active system
+        identification.
 
         Returns
         -------
@@ -475,6 +468,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_state
         """
         hardware_store = self.hardware_metadata is not None
         environment_store = self.environment_metadata != {}
@@ -535,6 +529,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_properties
         """
         return self._threaded
 
@@ -552,6 +547,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_properties
         """
         return self._blocking
 
@@ -567,14 +563,15 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_properties
         """
         return self._timeout
 
     @property
     def is_alive(self) -> bool:
         """
-        Returns whether the alive event is set. This event allows subprocesses to
-        extend the timeout period when performing long operations.
+        Returns whether the alive event is set. This event allows subprocesses to extend
+        the timeout period when performing long operations.
 
         Returns
         -------
@@ -583,6 +580,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_alive_event
         """
         return self.event_container.ping_alive_event.is_set()
 
@@ -593,16 +591,18 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_alive_event
         """
         self.event_container.ping_alive_event.set()
 
     def clear_alive(self) -> None:
         """
-        Clear the alive event. This is used by this controller after receiving a
-        ping alive signal and resetting the timeout timer.
+        Clear the alive event. This is used by this controller after receiving a ping
+        alive signal and resetting the timeout timer.
 
         Unit Tests
         ----------
+        test_rattlesnake_alive_event
         """
         self.event_container.ping_alive_event.clear()
 
@@ -613,6 +613,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_set_and_clear_blocking
         """
         self._blocking = True
 
@@ -623,6 +624,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_set_and_clear_blocking
         """
         self._blocking = False
 
@@ -636,24 +638,24 @@ class RattlesnakeController:
         """
         Wait for process ready and active events.
 
-        Blocks until all supplied ready events are set and all supplied active
-        events match ``active_event_check``. If the controller receives an alive
-        ping, the timeout timer is reset. If the timeout expires before all
-        required event conditions are satisfied, all ready events are set and a
-        ``RattlesnakeError`` is raised.
+        Blocks until all supplied ready events are set and all supplied active events
+        match ``active_event_check``. If the controller receives an alive ping, the
+        timeout timer is reset. If the timeout expires before all required event
+        conditions are satisfied, all ready events are set and a ``RattlesnakeError`` is
+        raised.
 
         Parameters
         ----------
         ready_event_list : list of threading.Event or multiprocessing.Event
-            Events that subprocesses set to confirm they have completed an
-            operation. These events will be set to ``False`` after completion.
+            Events that subprocesses set to confirm they have completed an operation.
+            These events will be set to ``False`` after completion.
         active_event_list : list of threading.Event or multiprocessing.Event
-            Events that indicate whether subprocesses or environments are active.
-            These events will be unchanged after completion.
+            Events that indicate whether subprocesses or environments are active. These
+            events will be unchanged after completion.
         active_event_check : bool or None, optional
-            Required state for each active event. Use ``True`` to wait for active
-            events to be set, ``False`` to wait for them to be cleared, and
-            ``None`` only when no active events are supplied.
+            Required state for each active event. Use ``True`` to wait for active events
+            to be set, ``False`` to wait for them to be cleared, and ``None`` only when
+            no active events are supplied.
 
         Raises
         ------
@@ -662,6 +664,8 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_wait_for_events
+        test_rattlesnake_wait_for_events_alive_ping_resets_timeout
         """
         start_time = time.time()
 
@@ -697,6 +701,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_setup_gui
         """
         self.clear_blocking()
         self.has_gui = True
@@ -710,6 +715,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_close_gui
         """
         self.set_blocking()
         self.has_gui = False
@@ -718,11 +724,11 @@ class RattlesnakeController:
         """
         Stores metadata from a template file to the controller.
 
-        Loads hardware metadata, environment metadata, optional system
-        identification metadata, and optional profile events from a supported
-        template file. Supported file types are netCDF ``.nc4`` and Excel
-        ``.xlsx``. Blocking mode is temporarily enabled while loading so that
-        hardware and environment initialization complete before returning.
+        Loads hardware metadata, environment metadata, optional system identification
+        metadata, and optional profile events from a supported template file. Supported
+        file types are netCDF ``.nc4`` and Excel ``.xlsx``. Blocking mode is temporarily
+        enabled while loading so that hardware and environment initialization complete
+        before returning.
 
         Parameters
         ----------
@@ -738,6 +744,9 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_load_from_netcdf_template
+        test_rattlesnake_load_from_workbook_template
+        test_rattlesnake_load_template_permission_error
         """
         filename, filetype = os.path.splitext(filepath)
 
@@ -816,6 +825,8 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_save_to_template
+        test_rattlesnake_save_to_template_invalid_extension
         """
         filename, filetype = os.path.splitext(filepath)
         if filetype != ".xlsx":
@@ -859,6 +870,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_save_system_id_to_file
         """
         if self.state not in (
             RattlesnakeState.ENVIRONMENT_STORE,
@@ -916,6 +928,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_load_system_id_from_package
         """
         if self.state != RattlesnakeState.ENVIRONMENT_STORE:
             raise RattlesnakeError(
@@ -970,6 +983,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_initialize_hardware
         """
         # Validate Rattlesnake State
         if self.state not in (
@@ -1074,6 +1088,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_initialize_environment
         """
         # Validate Rattlesnake State
         if self.state not in (
@@ -1149,6 +1164,8 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_initialize_system_id
+        test_rattlesnake_start_system_id_unknown_environment
         """
         if self.state not in (
             RattlesnakeState.ENVIRONMENT_STORE,
@@ -1201,6 +1218,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_start_system_id_methods
         """
 
         if self.state != RattlesnakeState.HARDWARE_ACTIVE:
@@ -1249,6 +1267,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_start_system_id_methods
         """
         if self.state != RattlesnakeState.HARDWARE_ACTIVE:
             raise RattlesnakeError(
@@ -1295,6 +1314,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_stop_system_id
         """
         if self.state != RattlesnakeState.SYS_ID_ACTIVE:
             raise RattlesnakeError(
@@ -1343,6 +1363,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_preview_system_id_noise_from_hardware_active
         """
         if self.state == RattlesnakeState.HARDWARE_ACTIVE:
             self.stop_acquisition()
@@ -1386,6 +1407,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_preview_system_id_transfer
         """
         if self.state != RattlesnakeState.ENVIRONMENT_STORE:
             raise RattlesnakeError(
@@ -1428,6 +1450,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_run_system_id
         """
         if self.state != RattlesnakeState.ENVIRONMENT_STORE:
             raise RattlesnakeError(
@@ -1505,6 +1528,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_stop_system_id_run
         """
         if self.state == RattlesnakeState.HARDWARE_ACTIVE:
             self.stop_acquisition()
@@ -1539,6 +1563,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_set_stream_metadata
         """
         if self.state != RattlesnakeState.ENVIRONMENT_STORE:
             raise RattlesnakeError(
@@ -1577,6 +1602,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_start_acquisition
         """
         # Validate Rattlesnake State
         if self.state != RattlesnakeState.ENVIRONMENT_STORE:
@@ -1640,6 +1666,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_stop_acquisition
         """
         # Validate rattlesnake state (rattlesnake was acquiring data)
         if self.state not in (
@@ -2043,6 +2070,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_start_profile
         """
         self.log("Starting Profile")
         if self.state != RattlesnakeState.HARDWARE_ACTIVE:
@@ -2102,6 +2130,7 @@ class RattlesnakeController:
 
         Unit Tests
         ----------
+        test_rattlesnake_shutdown
         """
         if self._shutdown_complete:
             return
@@ -2222,6 +2251,10 @@ class RattlesnakeController:
         ----------
         string : str
             Message to write to the log file queue.
+
+        Unit Tests
+        ----------
+        test_rattlesnake_log
         """
         self.queue_container.log_file_queue.put(
             f"{datetime.now()}: {TASK_NAME} -- {string}\n"

@@ -37,8 +37,8 @@ In the Control Parameters section of the window:
 
 * **Load** Opens a file dialog to load in a Python script containing the control law.
 * **Control Python Script** Python script used to specify the control law.
-* **Control Python Function** Selects the function, generator function, or class in the Python script to use as the control law.
-* **Control Type** Select if the selected control law is a Function, Generator, Class, or Interactive Class.  This should be detected automatically by inspection; users should not have to adjust this.
+* **Control Python Function** Selects the function or class in the Python script to use as the control law.
+* **Control Type** Select if the selected control law is a Function, Class, or Interactive Class.  This should be detected automatically by inspection; users should not have to adjust this.
 * **Control Parameters** Any additional parameters needed by the control law are entered in this text box.  It is up to the control law to prescribe what is needed to be defined in this box.  The data entered into this box will be passed to the control law as a string to the &quot;extra_parameters&quot; argument.  Control laws should parse this string to extract needed information.
 
 In the Control Channels section of the window:

@@ -63,8 +63,8 @@ The `Control Parameters` section of the MIMO Transient definition sub-tab also i
     
 * **Control Python Script** Python script used to specify the control law.
 * **Load** Opens a file dialog to load in a Python script containing the control law.
-* **Control Python Function** Selects the function, generator function, or class in the Python script to use as the control law.
-* **Control Type** Select if the selected control law is a Function, Generator, Class, or Interactive Class.  This should be detected automatically by inspection; users should not have to adjust this.
+* **Control Python Function** Selects the function or class in the Python script to use as the control law.
+* **Control Type** Select if the selected control law is a Function, Class, or Interactive Class.  This should be detected automatically by inspection; users should not have to adjust this.
 * **Control Parameters** Any additional parameters needed by the control law are entered in this text box. It is up to the control law to prescribe what is needed to be defined in this box. The data entered into this box will be passed to the control law as a string to the "extra_parameters" argument. Control laws should parse this string to extract needed information.
 
 ### Control Channels
@@ -222,8 +222,8 @@ When Rattlesnake saves data to a netCDF file, environment-specific parameters ar
 * **sysid_burst_ramp_fraction** The fraction of a measurement frame used to ramp the burst up to full level and back to zero
 * **test_level_ramp_time** The time to ramp to the test level and back to zero
 * **control_python_script** The path to the Python script used to control the MIMO Random Vibration environment
-* **control_python_function** The function (or class or generator function) in the Python script used to control the MIMO Transient environment
-* **control_python_function_type** The type of the object used for the control law (function, generator, or class)
+* **control_python_function** The function (or class) in the Python script used to control the MIMO Transient environment
+* **control_python_function_type** The type of the object used for the control law (function or class)
 * **control_python_function_parameters** The extra parameters passed to the control law.
 
 ### NetCDF Variables
@@ -262,7 +262,7 @@ There are also several additional variables to store the spectral data:
 
 (sec:rattlesnake_environments_custom_control_law_transient)=
 ## Writing a Custom Control Law
-The flexibility of the Rattlesnake framework is highlighted by the ease in which users can implement and iterate on their own ideas.  For the MIMO Transient control type, users can implement custom control laws using a custom Python function, or alternatively a generator function or class which allow state to be maintained between function calls.  This section will provide instructions and examples for implementing a custom control law.
+The flexibility of the Rattlesnake framework is highlighted by the ease in which users can implement and iterate on their own ideas.  For the MIMO Transient control type, users can implement custom control laws using a custom Python function, or alternatively a class which allows state to be maintained between function calls.  This section will provide instructions and examples for implementing a custom control law.
 
 The controller will provide various data types to the control law functions which are:
 
@@ -514,90 +514,11 @@ The requirement that transient control laws are required to be able to oversampl
 
 ### Defining a control law using state-persistent approaches
 
-Similarly to the MIMO Random Vibration environment, the Transient environment may also use state-persistent approaches such as generator functions or classes.  This can be handy, for example, to compute the FFT of the desired response signals one time, as opposed to computing them every single control iteration, because the desired response signals generally do not change throughout a test.
-
-#### Defining Control Laws with Generator Functions
-
-The second strategy to define a control law in Rattlesnake is to use a Generator Function.  A generator function is simply a function that maintains its internal state between function calls.  @lst:pseudoinverse_transient_generator shows the Pseudoinverse Transient control law implemented as a generator function.
-    
-```{code} python
-:caption: A Pseudoinverse Transient control law defined using a Python generator function to allow for state persistence
-:label: lst:pseudoinverse_transient_generator
-import numpy as np
-
-def pseudoinverse_control_generator():
-    signal_fft = None
-    inverted_frf = None
-    drive_signals_oversampled = None
-    while True:
-        (sample_rate,
-         specification_signals, # Signal to try to reproduce
-         frequency_spacing,
-         transfer_function, # Transfer Functions
-         noise_response_cpsd,  # Noise levels and correlation 
-         noise_reference_cpsd, # from the system identification
-         sysid_response_cpsd,  # Response levels and correlation
-         sysid_reference_cpsd, # from the system identification
-         multiple_coherence, # Coherence from the system identification
-         frames, # Number of frames in the CPSD and FRF matrices
-         total_frames, # Total frames that could be in the CPSD and FRF matrices
-         output_oversample_factor, # Oversample factor to output
-         extra_parameters, # Extra parameters for the control law
-         last_excitation_signals, # Last excitation signal for drive-based control
-         last_response_signals, # Last response signal for error correction
-         ) = yield drive_signals_oversampled
-        if signal_fft is None:
-            # Compute the FFT of the spec if it hasn't been done yet
-            signal_fft = np.fft.rfft(specification_signals).T
-        # Get a tolerance if specified
-        rcond = 1e-15
-        zero_impulse_after = None
-        for entry in extra_parameters.split('\n'):
-            field,value = entry.split(':')
-            field = field.strip()
-            if field == 'rcond':
-                rcond = float(value)
-            elif field == 'zero_impulse_after':
-                zero_impulse_after = float(value)
-            else:
-                print('Unrecognized Parameter: {:}'.format(field))
-        if inverted_frf is None:
-            # Compute impulse responses
-            impulse_response = np.fft.irfft(transfer_function,axis=0)
-
-            if zero_impulse_after is not None:
-                # Remove noncausal portion
-                impulse_response_abscissa = np.arange(impulse_response.shape[0])/sample_rate
-                zero_indices = impulse_response_abscissa > zero_impulse_after
-                impulse_response[zero_indices] = 0
-                
-            # Zero pad the impulse response to create a signal that is long enough
-            added_zeros = np.zeros((specification_signals.shape[-1]-impulse_response.shape[0],) + impulse_response.shape[1:])
-            full_impulse_response = np.concatenate((impulse_response,added_zeros),axis=0)
-
-            # Compute FRFs
-            interpolated_transfer_function = np.fft.rfft(full_impulse_response,axis=0)
-
-            # Perform convolution in frequency domain
-            inverted_frf = np.linalg.pinv(interpolated_transfer_function,rcond=rcond)
-            
-        drive_signals_fft = np.einsum('ijk,ki->ij',inverted_frf,signal_fft)
-
-        # Zero pad the FFT to oversample
-        drive_signals_fft_zero_padded = np.concatenate((drive_signals_fft[:-1],
-            np.zeros((drive_signals_fft[:-1].shape[0]*(output_oversample_factor-1)+1,)+drive_signals_fft.shape[1:])),axis=0)
-
-        drive_signals_oversampled = np.fft.irfft(drive_signals_fft_zero_padded.T,axis=-1)*output_oversample_factor
-```
-
-
-Note that the generator function itself is not called with any arguments, as the initial function call simply starts up the generator.  Also note that there is no `return` statement in a generator function, only a `yield` statement.   When a program requests the next value from a generator, the generator code proceeds until it hits a `yield` statement, at which time it pauses and waits for the next value to be requested.  During this pause, all internal data is maintained inside the generator function.  The `yield` statement also accepts new data into the generator function, so this is where the same arguments used to define a control law using a Python function are passed in to the generator control law.  Therefore, by creating a while loop inside a generator function, the generator can be called infinitely many times to deliver data to the controller.
-    
-To implement the Pseudoinverse control as shown in @lst:pseudoinverse_transient_generator several parameters are initialized as `None`, which enables the generator to check whether or not they have been computed yet.  If they have, then there is no need to compute them again.
+Similarly to the MIMO Random Vibration environment, the Transient environment may also use a state-persistent approach by defining the control law as a class.  This can be handy, for example, to compute the FFT of the desired response signals one time, as opposed to computing them every single control iteration, because the desired response signals generally do not change throughout a test.
 
 #### Defining Control Laws using Classes
 
-A final way to implement more complex control laws is using a Python class.  This approach allows for the near infinite flexibility of Python's object-oriented programming at the expense of more complex syntax.  Users not familiar with Python's object-oriented programming paradigms are encouraged to \href{https://docs.python.org/3/tutorial/classes.html}{learn more} about the topic prior to reading this section.
+More complex control laws can be implemented using a Python class.  This approach allows for the near infinite flexibility of Python's object-oriented programming at the expense of more complex syntax.  Users not familiar with Python's object-oriented programming paradigms are encouraged to \href{https://docs.python.org/3/tutorial/classes.html}{learn more} about the topic prior to reading this section.
 
 A class in Python is effectively a container that can have functions and properties stored inside of it, so it provides a good way to encapsulate all the parameters and helper functions associated with a given control law into one place.  A class allows for arbitrary properties to be stored within it, so arbitrary data can be made persistent between function calls.
 
