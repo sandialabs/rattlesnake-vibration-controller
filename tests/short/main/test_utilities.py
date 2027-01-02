@@ -449,6 +449,13 @@ def test_verbose_message_queue_flush(
     mock_generate_message_id.return_value = "1"
 
     verbose_queue.put(task_name, message_data_tuple)
+
+    # mp.Queue.put uses a background thread and flush does not block, so wait for the
+    # message to become readable before flushing
+    deadline = time.monotonic() + 5
+    while verbose_queue.empty() and time.monotonic() < deadline:
+        time.sleep(0.001)
+
     data = verbose_queue.flush(task_name)
 
     log_file_process = new_process(

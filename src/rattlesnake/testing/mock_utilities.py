@@ -32,6 +32,8 @@ from rattlesnake.utilities import EventContainer, QueueContainer, VerboseMessage
 
 MAX_ENVIRONMENTS = 4
 
+QUEUE_DRAIN_TIMEOUT = 0.5
+
 
 # region Functions
 def instantiate_with_mocks(cls, **overrides):
@@ -243,16 +245,22 @@ def clear_verbose_queue(queue, task_name, verbose_array):
 
         # Clear the queue and store data to verbose_array
         idx = 0
-        while not queue.empty():
-            output_value = queue.get(task_name)
+        while True:
+            try:
+                output_value = queue.get(task_name, timeout=QUEUE_DRAIN_TIMEOUT)
+            except thqueue.Empty:
+                break
             verbose_array[idx] = output_value[1]
             idx += 1
 
 
 def clear_log_queue(queue, log_string):
     """Get string from queue and store it to the log_string bstring."""
-    while not queue.empty():
-        output_string = queue.get()
+    while True:
+        try:
+            output_string = queue.get(timeout=QUEUE_DRAIN_TIMEOUT)
+        except thqueue.Empty:
+            break
         output_string = output_string.encode("utf-8")
         log_string.value = log_string.value + output_string
 
